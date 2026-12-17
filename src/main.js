@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
 import { buildJianghuTown } from './world/architecture.js';
 import { createCharacters } from './world/characters.js';
-import { createWeatherSystem, ATMOSPHERE_PRESETS } from './world/weather.js';
+import { createWeatherSystem } from './world/weather.js';
 import { createJianghuAudio } from './world/audio.js';
 
 const canvas = document.getElementById('jianghu-canvas');
 
 // ============================================================================
-// 1. Renderer, Scene & Camera Initialization
+// 1. Renderer, Scene & Camera
 // ============================================================================
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -25,27 +26,29 @@ renderer.toneMappingExposure = 1.08;
 const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(
-  46,
+  44,
   window.innerWidth / window.innerHeight,
   0.25,
-  240
+  260
 );
+
+// Immersive riverside framing showcasing mirror canal, arch bridge, lantern corridor & tavern
 const PANORAMA_VIEW = {
-  pos: new THREE.Vector3(16.5, 11.2, 22.5),
-  target: new THREE.Vector3(-1.2, 2.2, -3.0)
+  pos: new THREE.Vector3(12.8, 6.2, 18.6),
+  target: new THREE.Vector3(-1.8, 2.2, -3.2)
 };
 camera.position.copy(PANORAMA_VIEW.pos);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
-controls.dampingFactor = 0.065;
-controls.maxPolarAngle = Math.PI * 0.485;
-controls.minDistance = 3.2;
-controls.maxDistance = 56;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI * 0.488;
+controls.minDistance = 3.0;
+controls.maxDistance = 54;
 controls.target.copy(PANORAMA_VIEW.target);
 
 // ============================================================================
-// 2. Construct Town, Characters, Weather & Procedural Audio
+// 2. Construct Town, Characters, Weather & Procedural Soundscape
 // ============================================================================
 const town = buildJianghuTown(scene);
 const chars = createCharacters(scene, town);
@@ -53,9 +56,9 @@ const weather = createWeatherSystem(scene, town);
 const audio = createJianghuAudio();
 
 // ============================================================================
-// 3. Camera Flight & Wanderer Third-Person Follow State
+// 3. Camera Flight & Third-Person Wanderer Follow State
 // ============================================================================
-let mode = 'orbit'; // 'orbit' | 'walk'
+let mode = 'orbit';
 const cameraFlight = {
   active: false,
   progress: 0,
@@ -77,7 +80,7 @@ function flyCameraTo(destPos, destTarget, duration = 1.35) {
 }
 
 // ============================================================================
-// 4. UI Elements & Interactive Wiring
+// 4. UI Controls & Event Wiring
 // ============================================================================
 const poemEl = document.getElementById('atmosphere-poem');
 const btnModeOrbit = document.getElementById('btn-mode-orbit');
@@ -104,7 +107,7 @@ const nearbyPrompt = document.getElementById('nearby-prompt');
 const nearbyNpcName = document.getElementById('nearby-npc-name');
 const btnTalkNearby = document.getElementById('btn-talk-nearby');
 
-let activeScrollSubject = null; // { type: 'npc' | 'landmark', data }
+let activeScrollSubject = null;
 
 function setMode(nextMode) {
   mode = nextMode;
@@ -114,10 +117,10 @@ function setMode(nextMode) {
 
   if (mode === 'walk') {
     const p = chars.playerState;
-    const behindX = p.x - Math.sin(p.rotY) * 6.5;
-    const behindZ = p.z - Math.cos(p.rotY) * 6.5;
+    const behindX = p.x - Math.sin(p.rotY) * 6.2;
+    const behindZ = p.z - Math.cos(p.rotY) * 6.2;
     flyCameraTo(
-      new THREE.Vector3(behindX, p.y + 3.8, behindZ),
+      new THREE.Vector3(behindX, p.y + 3.4, behindZ),
       new THREE.Vector3(p.x, p.y + 1.4, p.z),
       0.9
     );
@@ -145,7 +148,6 @@ btnToggleHud.addEventListener('click', () => {
   btnToggleHud.textContent = collapsed ? '展开画轴' : '收起画轴';
 });
 
-// Time-of-day atmosphere presets
 const presetButtons = document.querySelectorAll('[data-preset]');
 presetButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -154,7 +156,6 @@ presetButtons.forEach((btn) => {
     poemEl.textContent = p.poem;
     sliderRain.value = String(Math.round(p.rainIntensity * 100));
     audio.setRainVolume(p.rainIntensity);
-
     presetButtons.forEach((b) => b.classList.toggle('is-active', b === btn));
   });
 });
@@ -170,7 +171,6 @@ sliderFog.addEventListener('input', () => {
   weather.setFogScale(scale);
 });
 
-// Story scroll display helpers
 function openNpcScroll(npc, fly = false) {
   activeScrollSubject = { type: 'npc', data: npc };
   scrollTag.textContent = '江湖奇遇 · 人物对话';
@@ -188,9 +188,9 @@ function openNpcScroll(npc, fly = false) {
     setMode('orbit');
     const pos = npc.fig.group.position;
     const camOffset = new THREE.Vector3(
-      Math.sin(npc.rotY) * 3.8 + 1.6,
-      2.4,
-      Math.cos(npc.rotY) * 3.8 + 1.6
+      Math.sin(npc.rotY) * 3.6 + 1.5,
+      2.3,
+      Math.cos(npc.rotY) * 3.6 + 1.5
     );
     flyCameraTo(
       pos.clone().add(camOffset),
@@ -235,7 +235,6 @@ btnFocusSubject.addEventListener('click', () => {
   }
 });
 
-// Landmark viewpoint chips
 const viewButtons = document.querySelectorAll('[data-view]');
 viewButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -257,14 +256,11 @@ viewButtons.forEach((btn) => {
   });
 });
 
-// Quick NPC roster chips
 document.querySelectorAll('[data-npc]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const npcId = btn.getAttribute('data-npc');
     const npc = chars.npcs.find((n) => n.id === npcId);
-    if (npc) {
-      openNpcScroll(npc, true);
-    }
+    if (npc) openNpcScroll(npc, true);
   });
 });
 
@@ -274,7 +270,7 @@ btnTalkNearby.addEventListener('click', () => {
 });
 
 // ============================================================================
-// 5. Keyboard, Touch D-Pad & 3D Raycast Click Interactions
+// 5. Keyboard, D-Pad & 3D Raycast Interactions
 // ============================================================================
 const keysDown = new Set();
 const dpadState = { up: false, down: false, left: false, right: false };
@@ -301,14 +297,12 @@ window.addEventListener('keyup', (e) => {
   keysDown.delete(e.key.toLowerCase());
 });
 
-// Wire on-screen D-Pad buttons for mouse & touch
-const dpadMap = [
+for (const [id, dir] of [
   ['dpad-up', 'up'],
   ['dpad-down', 'down'],
   ['dpad-left', 'left'],
   ['dpad-right', 'right']
-];
-for (const [id, dir] of dpadMap) {
+]) {
   const el = document.getElementById(id);
   const start = (ev) => {
     ev.preventDefault();
@@ -325,35 +319,29 @@ for (const [id, dir] of dpadMap) {
   el.addEventListener('pointercancel', end);
 }
 
-// Raycasting: Click NPC to talk, or Click street in Walk Mode to walk there
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 let pointerDownPos = { x: 0, y: 0 };
 
 canvas.addEventListener('pointerdown', (e) => {
   pointerDownPos = { x: e.clientX, y: e.clientY };
-  // Interrupt scripted camera flight if user manually grabs OrbitControls
-  if (mode === 'orbit') {
-    cameraFlight.active = false;
-  }
+  if (mode === 'orbit') cameraFlight.active = false;
 });
 
 canvas.addEventListener('pointerup', (e) => {
   const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-  if (moved > 6) return; // was a camera drag, not a click
+  if (moved > 6) return;
 
   pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointerNDC, camera);
 
-  // 1. Check NPC click first
   const npcHits = raycaster.intersectObjects(chars.npcHitMeshes, false);
   if (npcHits.length > 0 && npcHits[0].object.userData.npc) {
     openNpcScroll(npcHits[0].object.userData.npc, mode === 'orbit');
     return;
   }
 
-  // 2. In Walk Mode, click ground/bridge to walk swordsman to destination
   if (mode === 'walk') {
     const worldHits = raycaster.intersectObjects(town.root.children, true);
     for (const hit of worldHits) {
@@ -366,7 +354,7 @@ canvas.addEventListener('pointerup', (e) => {
 });
 
 // ============================================================================
-// 6. Camera-Relative Movement & Main Render Loop
+// 6. Main Render Loop (with EffectComposer Bloom & Planar Water Reflections)
 // ============================================================================
 const forwardVec = new THREE.Vector3();
 const rightVec = new THREE.Vector3();
@@ -385,7 +373,6 @@ function computeMoveVector() {
   camera.getWorldDirection(forwardVec);
   forwardVec.y = 0;
   forwardVec.normalize();
-
   rightVec.crossVectors(forwardVec, THREE.Object3D.DEFAULT_UP).normalize();
 
   return {
@@ -407,29 +394,21 @@ function animate() {
   const moveVec = mode === 'walk' ? computeMoveVector() : { x: 0, z: 0 };
   chars.update(elapsed, dt, moveVec);
 
-  // Camera flight interpolation
   if (cameraFlight.active) {
     cameraFlight.progress += dt / cameraFlight.duration;
     const t = Math.min(1, cameraFlight.progress);
-    // Smooth cubic ease-in-out
     const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     camera.position.lerpVectors(cameraFlight.startPos, cameraFlight.endPos, ease);
     controls.target.lerpVectors(cameraFlight.startTarget, cameraFlight.endTarget, ease);
     if (t >= 1) cameraFlight.active = false;
   } else if (mode === 'walk') {
-    // Smoothly translate camera & OrbitControls target along with the walking swordsman
-    // while still allowing the user to orbit around their character freely!
     const dx = chars.playerState.x - prevPlayerX;
     const dy = chars.playerState.y - prevPlayerY;
     const dz = chars.playerState.z - prevPlayerZ;
     camera.position.x += dx;
     camera.position.y += dy;
     camera.position.z += dz;
-    controls.target.set(
-      chars.playerState.x,
-      chars.playerState.y + 1.35,
-      chars.playerState.z
-    );
+    controls.target.set(chars.playerState.x, chars.playerState.y + 1.35, chars.playerState.z);
   }
 
   prevPlayerX = chars.playerState.x;
@@ -442,7 +421,6 @@ function animate() {
   town.update(elapsed, dt, windStrength);
   weather.update(elapsed, dt, controls.target, camera);
 
-  // Update nearby NPC interaction prompt in Walk Mode
   if (mode === 'walk') {
     const nearest = chars.getNearestNpc(3.5);
     if (nearest) {
@@ -455,13 +433,16 @@ function animate() {
     nearbyPrompt.classList.add('is-hidden');
   }
 
+  town.renderWaterReflection(renderer, scene, camera);
   renderer.render(scene, camera);
 }
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(w, h);
 });
 
 animate();

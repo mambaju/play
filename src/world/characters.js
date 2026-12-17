@@ -1,185 +1,239 @@
 import * as THREE from 'three';
+import { createUmbrellaTexture } from './textures.js';
 
 /**
- * 构建古风武侠人物模型（支持斗笠、油纸伞、背剑、披风与四肢行走摆臂）
+ * 构建国风广袖武侠人物模型（交领汉服、广袖、玉佩、发冠发带、编织斗笠、手绘油纸伞、青锋长剑）
  */
 function buildWuxiaFigure({
-  robeColor = 0x2f4858,
-  trimColor = 0xd8d2c5,
+  robeColor = 0x2a4250,
+  innerColor = 0xdad4c6,
+  trimColor = 0xc9b998,
   cloakColor = null,
   hasBambooHat = false,
-  umbrellaColor = null,
+  umbrellaPalette = null, // [paperHex, flowerHex]
   hasSword = false
 }) {
   const group = new THREE.Group();
 
-  const robeMat = new THREE.MeshStandardMaterial({ color: robeColor, roughness: 0.78 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.72 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6c6a8, roughness: 0.65 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, roughness: 0.8 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x241d18, roughness: 0.6 });
+  const robeMat = new THREE.MeshStandardMaterial({ color: robeColor, roughness: 0.76 });
+  const innerMat = new THREE.MeshStandardMaterial({ color: innerColor, roughness: 0.74 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.68 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xebd0b5, roughness: 0.62 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.72 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x211a15, roughness: 0.6 });
+  const jadeMat = new THREE.MeshStandardMaterial({
+    color: 0x82c4b2,
+    emissive: new THREE.Color(0x235246),
+    emissiveIntensity: 0.35,
+    roughness: 0.25
+  });
 
-  // Legs
+  // Boots & legs
   const leftLegPivot = new THREE.Group();
-  leftLegPivot.position.set(-0.12, 0.72, 0);
-  const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.065, 0.7, 8), darkMat);
-  leftLeg.position.y = -0.35;
-  leftLeg.castShadow = true;
+  leftLegPivot.position.set(-0.11, 0.70, 0);
+  const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.06, 0.68, 8), darkMat);
+  leftLeg.position.y = -0.34;
   leftLegPivot.add(leftLeg);
   group.add(leftLegPivot);
 
   const rightLegPivot = new THREE.Group();
-  rightLegPivot.position.set(0.12, 0.72, 0);
-  const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.065, 0.7, 8), darkMat);
-  rightLeg.position.y = -0.35;
-  rightLeg.castShadow = true;
+  rightLegPivot.position.set(0.11, 0.70, 0);
+  const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.06, 0.68, 8), darkMat);
+  rightLeg.position.y = -0.34;
   rightLegPivot.add(rightLeg);
   group.add(rightLegPivot);
 
-  // Lower martial robe skirt (下摆衣袍)
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.31, 0.68, 10), robeMat);
-  skirt.position.y = 0.62;
-  skirt.castShadow = true;
-  group.add(skirt);
+  // Inner pleated Hanfu underskirt + outer split robe coat (内衬下裳 + 外袍)
+  const underSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.28, 0.72, 12), innerMat);
+  underSkirt.position.y = 0.56;
+  underSkirt.castShadow = true;
+  group.add(underSkirt);
 
-  // Torso + crossed Wuxia collar (交领右衽)
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.62, 10), robeMat);
-  torso.position.y = 1.18;
+  const outerSkirt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.19, 0.32, 0.76, 12, 1, true, 0.35, Math.PI * 1.65),
+    robeMat
+  );
+  outerSkirt.material.side = THREE.DoubleSide;
+  outerSkirt.position.y = 0.60;
+  outerSkirt.castShadow = true;
+  group.add(outerSkirt);
+
+  // Upper torso + crossed Wuxia lapel (交领右衽)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.175, 0.58, 12), robeMat);
+  torso.position.y = 1.20;
   torso.castShadow = true;
   group.add(torso);
 
-  const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.11, 10), trimMat);
-  sash.position.y = 0.94;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.032, 6, 12, Math.PI * 1.2), innerMat);
+  collar.rotation.x = Math.PI * 0.52;
+  collar.rotation.z = -0.45;
+  collar.position.set(0, 1.46, 0.02);
+  group.add(collar);
+
+  // Waist sash & celadon jade pendant (束腰革带与青玉佩)
+  const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.188, 0.192, 0.11, 12), trimMat);
+  sash.position.y = 0.96;
   group.add(sash);
 
-  // Arms
-  const leftArmPivot = new THREE.Group();
-  leftArmPivot.position.set(-0.27, 1.42, 0);
-  const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.56, 8), robeMat);
-  leftArm.position.y = -0.26;
-  leftArm.castShadow = true;
-  leftArmPivot.add(leftArm);
+  const jade = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.014, 6, 12), jadeMat);
+  jade.position.set(0.15, 0.84, 0.13);
+  jade.rotation.y = 0.6;
+  group.add(jade);
+
+  // Wide Flowing Hanfu Sleeves (广袖长衫)
+  function createWideSleeve() {
+    const pivot = new THREE.Group();
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.10, 0.52, 10), robeMat);
+    upper.position.y = -0.24;
+    upper.castShadow = true;
+    pivot.add(upper);
+
+    // Draped wide cuff
+    const cuff = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.34, 10, 1, true), robeMat);
+    cuff.position.set(0, -0.36, -0.02);
+    pivot.add(cuff);
+    return pivot;
+  }
+
+  const leftArmPivot = createWideSleeve();
+  leftArmPivot.position.set(-0.24, 1.42, 0);
+  leftArmPivot.rotation.z = 0.12;
   group.add(leftArmPivot);
 
-  const rightArmPivot = new THREE.Group();
-  rightArmPivot.position.set(0.27, 1.42, 0);
-  const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.56, 8), robeMat);
-  rightArm.position.y = -0.26;
-  rightArm.castShadow = true;
-  rightArmPivot.add(rightArm);
+  const rightArmPivot = createWideSleeve();
+  rightArmPivot.position.set(0.24, 1.42, 0);
+  rightArmPivot.rotation.z = -0.12;
   group.add(rightArmPivot);
 
-  // Head & topknot (发髻)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 10), skinMat);
-  head.position.y = 1.66;
+  // Neck, Head, Hair Crown & Ribbons (发髻玉冠与发带)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8), skinMat);
+  neck.position.y = 1.52;
+  group.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), skinMat);
+  head.scale.set(0.95, 1.04, 0.96);
+  head.position.y = 1.67;
   head.castShadow = true;
   group.add(head);
 
   const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.172, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    new THREE.SphereGeometry(0.164, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6),
     hairMat
   );
-  hairCap.position.y = 1.67;
-  hairCap.rotation.x = -0.18;
+  hairCap.position.y = 1.68;
+  hairCap.rotation.x = -0.22;
   group.add(hairCap);
 
-  const topknot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.13, 8), hairMat);
-  topknot.position.y = 1.86;
+  const topknot = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.14, 10), hairMat);
+  topknot.position.y = 1.87;
   group.add(topknot);
 
-  // Optional Conical Woven Bamboo Hat (斗笠)
+  const hairCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.058, 0.05, 10), trimMat);
+  hairCrown.position.y = 1.85;
+  group.add(hairCrown);
+
+  // Woven Conical Bamboo Hat (精细斗笠)
   if (hasBambooHat) {
-    const hatMat = new THREE.MeshStandardMaterial({
-      color: 0x6e5a3e,
-      roughness: 0.85,
-      side: THREE.DoubleSide
-    });
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.24, 16), hatMat);
-    hat.position.y = 1.84;
-    hat.castShadow = true;
-    group.add(hat);
+    const hatGroup = new THREE.Group();
+    hatGroup.position.y = 1.84;
+    const hatCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.54, 0.23, 20),
+      new THREE.MeshStandardMaterial({ color: 0x735d3f, roughness: 0.84, side: THREE.DoubleSide })
+    );
+    hatCone.castShadow = true;
+    hatGroup.add(hatCone);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.535, 0.016, 6, 20), darkMat);
+    rim.rotation.x = Math.PI * 0.5;
+    rim.position.y = -0.11;
+    hatGroup.add(rim);
+    group.add(hatGroup);
   }
 
-  // Optional Flowing Cloak (侠客披风)
+  // Flowing Martial Cloak (侠客披风)
   let cloak = null;
   if (cloakColor !== null) {
     const cloakMat = new THREE.MeshStandardMaterial({
       color: cloakColor,
-      roughness: 0.82,
+      roughness: 0.80,
       side: THREE.DoubleSide
     });
-    cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.96, 4, 6), cloakMat);
-    cloak.position.set(0, 1.02, -0.23);
-    cloak.rotation.x = 0.14;
+    cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.02, 5, 6), cloakMat);
+    cloak.position.set(0, 1.0, -0.21);
+    cloak.rotation.x = 0.15;
     cloak.castShadow = true;
     group.add(cloak);
   }
 
-  // Optional Wuxia Sword on Back or in Hand (青锋长剑)
+  // Wuxia Jian Sword & Scabbard (青锋长剑)
   let drawnSword = null;
   if (hasSword) {
-    const scabbard = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 1.06, 0.035),
-      darkMat
-    );
+    const scabbard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.08, 0.032), darkMat);
     scabbard.position.set(-0.04, 1.18, -0.22);
-    scabbard.rotation.z = -0.45;
+    scabbard.rotation.z = -0.44;
     group.add(scabbard);
 
-    const hilt = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.04, 0.05),
-      new THREE.MeshStandardMaterial({ color: 0xb08d4f, metalness: 0.65, roughness: 0.3 })
+    const guard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.038, 0.048),
+      new THREE.MeshStandardMaterial({ color: 0xc29b59, metalness: 0.72, roughness: 0.28 })
     );
-    hilt.position.set(0.18, 1.62, -0.22);
-    hilt.rotation.z = -0.45;
-    group.add(hilt);
+    guard.position.set(0.18, 1.62, -0.22);
+    guard.rotation.z = -0.44;
+    group.add(guard);
 
-    // Drawn gleaming blade attached to right hand for sword flourish!
     const bladeGroup = new THREE.Group();
     const blade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.03, 0.95, 0.07),
+      new THREE.BoxGeometry(0.028, 0.98, 0.068),
       new THREE.MeshStandardMaterial({
-        color: 0xe6f2f5,
-        emissive: new THREE.Color(0x5da8b5),
-        emissiveIntensity: 0.45,
-        metalness: 0.9,
-        roughness: 0.15
+        color: 0xeaf6f8,
+        emissive: new THREE.Color(0x6bd4e0),
+        emissiveIntensity: 1.4,
+        metalness: 0.92,
+        roughness: 0.12
       })
     );
-    blade.position.y = -0.48;
+    blade.position.y = -0.49;
     bladeGroup.add(blade);
-    bladeGroup.position.set(0, -0.52, 0.08);
+    bladeGroup.position.set(0, -0.48, 0.08);
     bladeGroup.rotation.x = -Math.PI * 0.45;
     bladeGroup.visible = false;
     rightArmPivot.add(bladeGroup);
     drawnSword = bladeGroup;
   }
 
-  // Optional Jiangnan Oil-Paper Umbrella (江南油纸伞)
-  if (umbrellaColor !== null) {
-    rightArmPivot.rotation.x = -0.58;
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.016, 0.016, 1.15, 6),
-      new THREE.MeshStandardMaterial({ color: 0x5c4328, roughness: 0.6 })
-    );
-    shaft.position.set(0.06, 0.22, 0.22);
-    shaft.rotation.x = 0.48;
-    rightArmPivot.add(shaft);
+  // Hand-Painted Jiangnan Floral Oil-Paper Umbrella (手绘桃花油纸伞)
+  if (umbrellaPalette) {
+    rightArmPivot.rotation.x = -0.62;
+    const umbGroup = new THREE.Group();
+    umbGroup.position.set(0.05, 0.24, 0.22);
+    umbGroup.rotation.x = 0.48;
 
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.017, 1.18, 8),
+      new THREE.MeshStandardMaterial({ color: 0x5e4226, roughness: 0.55 })
+    );
+    umbGroup.add(shaft);
+
+    const umbTex = createUmbrellaTexture(umbrellaPalette[0], umbrellaPalette[1]);
     const canopy = new THREE.Mesh(
-      new THREE.ConeGeometry(0.72, 0.24, 16, 1, true),
+      new THREE.ConeGeometry(0.76, 0.23, 24, 1, true),
       new THREE.MeshStandardMaterial({
-        color: umbrellaColor,
-        roughness: 0.48,
+        map: umbTex,
+        roughness: 0.46,
         transparent: true,
-        opacity: 0.93,
+        opacity: 0.94,
         side: THREE.DoubleSide
       })
     );
-    canopy.position.set(0.06, 0.74, 0.48);
-    canopy.rotation.x = 0.45;
+    canopy.position.y = 0.54;
     canopy.castShadow = true;
-    rightArmPivot.add(canopy);
+    umbGroup.add(canopy);
+
+    const topTip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 8), darkMat);
+    topTip.position.y = 0.69;
+    umbGroup.add(topTip);
+
+    rightArmPivot.add(umbGroup);
   }
 
   return {
@@ -194,54 +248,51 @@ function buildWuxiaFigure({
 }
 
 /**
- * 创建可操控主角剑客与五位古镇江湖人物 NPC
+ * 创建主角剑客与五位古镇江湖人物
  */
 export function createCharacters(scene, town) {
   const root = new THREE.Group();
   scene.add(root);
 
-  // =========================================================================
-  // 1. 主角：斗笠青衫剑客 (Playable Jianghu Wanderer)
-  // =========================================================================
   const playerFig = buildWuxiaFigure({
-    robeColor: 0x263d47,
-    trimColor: 0xc9c2b2,
-    cloakColor: 0x19242b,
+    robeColor: 0x243b47,
+    innerColor: 0xd8d3c8,
+    trimColor: 0xb8a37e,
+    cloakColor: 0x162229,
     hasBambooHat: true,
     hasSword: true
   });
-  playerFig.group.position.set(-7.6, 0, 2.2);
-  playerFig.group.rotation.y = 0.7;
+  playerFig.group.position.set(-7.4, 0, 1.8);
+  playerFig.group.rotation.y = 0.85;
   root.add(playerFig.group);
 
-  // Sword Qi Aura Ring (施展剑招时的剑气涟漪特效)
+  // High-emissive Sword Qi Aura Ring (配合 UnrealBloom 绽放剑气辉光)
   const qiRingMat = new THREE.MeshBasicMaterial({
-    color: 0xa8e6e2,
+    color: 0x9ef0eb,
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide
   });
-  const qiRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.25, 32), qiRingMat);
+  const qiRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.28, 36), qiRingMat);
   qiRing.rotation.x = -Math.PI * 0.5;
   qiRing.position.y = 0.95;
   playerFig.group.add(qiRing);
 
-  // Destination ripple marker for Click-to-Walk
   const destMarkerMat = new THREE.MeshBasicMaterial({
-    color: 0xd9b978,
+    color: 0xf0c97d,
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide
   });
-  const destMarker = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.36, 24), destMarkerMat);
+  const destMarker = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.34, 24), destMarkerMat);
   destMarker.rotation.x = -Math.PI * 0.5;
   root.add(destMarker);
 
   const playerState = {
-    x: -7.6,
+    x: -7.4,
     y: 0,
-    z: 2.2,
-    rotY: 0.7,
+    z: 1.8,
+    rotY: 0.85,
     speed: 5.2,
     walkCycle: 0,
     isMoving: false,
@@ -258,29 +309,27 @@ export function createCharacters(scene, town) {
     if (town.isWalkable(tx, tz)) {
       playerState.targetPoint = new THREE.Vector3(tx, town.getGroundHeight(tx, tz), tz);
       destMarker.position.set(tx, playerState.targetPoint.y + 0.05, tz);
-      destMarkerMat.opacity = 0.85;
+      destMarkerMat.opacity = 0.88;
       return true;
     }
     return false;
   }
 
-  // =========================================================================
-  // 2. 五位江湖古镇人物 NPC
-  // =========================================================================
   const npcDefinitions = [
     {
       id: 'liu_sanniang',
       name: '柳三娘',
       role: '听雨酒楼掌柜',
-      x: -7.4,
-      z: -8.6,
-      rotY: 0.55,
-      robeColor: 0x732c29,
-      trimColor: 0xe6d3b3,
-      umbrellaColor: 0xb83b2e,
+      x: -6.2,
+      z: -9.2,
+      rotY: 0.6,
+      robeColor: 0x7a2b28,
+      innerColor: 0xf0e4d0,
+      trimColor: 0xd9b87c,
+      umbrellaPalette: ['#f2e5d2', '#c73e3a'],
       dialogues: [
         '“客官来得正好，外头烟雨正浓，刚温好的十年女儿红，可要满上一碗？”',
-        '“昨夜有位背匣剑客在二楼凭栏听了一宿的雨，天未亮便乘乌篷船往太湖去了。”',
+        '“昨夜有位背匣剑客在二楼挑台听了一宿的雨，天未亮便乘乌篷船往太湖去了。”',
         '“这烟雨古镇看似平静，酒桌旁坐着的，说不定便是隐退多年的武林名宿。”'
       ]
     },
@@ -288,31 +337,33 @@ export function createCharacters(scene, town) {
       id: 'ye_qingyi',
       name: '叶青衣',
       role: '巡桥听雨女侠',
-      x: 0.2,
-      z: 0.7,
-      rotY: -0.35,
-      robeColor: 0x355c5a,
-      trimColor: 0xdfe8e4,
-      umbrellaColor: 0x89aba8,
+      x: 0.25,
+      z: 0.65,
+      rotY: -0.4,
+      robeColor: 0x2f5957,
+      innerColor: 0xe6efec,
+      trimColor: 0xb8d1cc,
+      umbrellaPalette: ['#e8efe9', '#d97a93'],
       hasSword: true,
       dialogues: [
-        '“站在烟波桥顶看雨落河心，一圈涟漪未散，另一圈又起——剑法中的绵绵不绝，亦是此理。”',
+        '“站在烟波桥顶看雨落河心，桥洞与水影相合成圆——剑法中的圆融无碍，亦是此理。”',
         '“少侠背上这柄剑寒气内敛，若想寻人试招，不妨去东南角的翠竹剑坪会一会独孤前辈。”',
-        '“江南的雨最能洗去刀剑上的戾气。”'
+        '“江南的桃花细雨，最能洗去刀剑上的戾气。”'
       ]
     },
     {
       id: 'su_mubai',
       name: '苏慕白',
       role: '烟波茶寮琴客',
-      x: 8.2,
+      x: 7.8,
       z: -11.3,
       rotY: -1.65,
-      robeColor: 0x4b5c6b,
-      trimColor: 0xe8e4d8,
+      robeColor: 0x465969,
+      innerColor: 0xede9df,
+      trimColor: 0xc2c9cf,
       dialogues: [
         '“竹炉汤沸火初红，雨打荷叶声作拍。少侠且坐，听苏某一曲《烟波钓徒》。”',
-        '“待到入夜放河灯时，满河烛火顺流穿桥而过，才是咱们古镇最绝的景致。”',
+        '“待到暮色四合、满河莲灯顺流穿桥而过，才是咱们烟雨古镇最绝的画卷。”',
         '“江湖路远，偶得半日浮生闲，何必急于赶路？”'
       ]
     },
@@ -320,13 +371,14 @@ export function createCharacters(scene, town) {
       id: 'ouyang_tie',
       name: '欧阳铁',
       role: '寒铁铸剑宗师',
-      x: -9.1,
+      x: -8.6,
       z: 10.6,
       rotY: 1.45,
-      robeColor: 0x3b302a,
-      trimColor: 0x8c6d46,
+      robeColor: 0x3b2f28,
+      innerColor: 0x9e9284,
+      trimColor: 0x8f6e45,
       dialogues: [
-        '“好剑需借天时！江南梅雨季的水汽最是阴柔，拿来淬火，剑锋刚柔并济，吹毛断发！”',
+        '“好剑需借天时！江南烟雨的水汽最是阴柔，拿来淬火，剑锋刚柔并济，吹毛断发！”',
         '“老夫炉里这块玄铁已煅烧了七七四十九日，只待一场夜雨惊雷便可开锋。”',
         '“兵刃有灵，择主而事。少侠可按空格键或点‘拔剑试招’演练一番剑意！”'
       ]
@@ -335,18 +387,19 @@ export function createCharacters(scene, town) {
       id: 'dugu_qing',
       name: '独孤青',
       role: '翠竹剑坪剑痴',
-      x: 14.5,
+      x: 13.8,
       z: 20.5,
       rotY: -2.2,
-      robeColor: 0x233329,
-      trimColor: 0xc2ccb8,
+      robeColor: 0x223328,
+      innerColor: 0xcfd6c7,
+      trimColor: 0x9eb098,
       hasBambooHat: true,
       hasSword: true,
       isPracticing: true,
       dialogues: [
         '“雨滴落地之前共有三变，竹叶承雨一颤，便是出剑破敌的刹那！”',
         '“三十年前我在华山论剑输了半招，如今在这江南竹雨之中，方悟出‘无招胜有招’。”',
-        '“来得好！在这剑坪之上拔剑一试，看你的剑快，还是这漫天烟雨更快！”'
+        '“来得好！在这剑坪之上拔剑一试，看你的剑快，还是这漫天飞花细雨更快！”'
       ]
     }
   ];
@@ -357,8 +410,9 @@ export function createCharacters(scene, town) {
   for (const def of npcDefinitions) {
     const fig = buildWuxiaFigure({
       robeColor: def.robeColor,
+      innerColor: def.innerColor,
       trimColor: def.trimColor,
-      umbrellaColor: def.umbrellaColor ?? null,
+      umbrellaPalette: def.umbrellaPalette || null,
       hasBambooHat: Boolean(def.hasBambooHat),
       hasSword: Boolean(def.hasSword)
     });
@@ -371,15 +425,13 @@ export function createCharacters(scene, town) {
       fig.drawnSword.visible = true;
     }
 
-    // Subtle floating jade diamond indicator above NPC head
     const indicator = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.11, 0),
-      new THREE.MeshBasicMaterial({ color: 0xd9b978, transparent: true, opacity: 0.85 })
+      new THREE.OctahedronGeometry(0.095, 0),
+      new THREE.MeshBasicMaterial({ color: 0xf5cf87, transparent: true, opacity: 0.88 })
     );
-    indicator.position.y = 2.35;
+    indicator.position.y = 2.38;
     fig.group.add(indicator);
 
-    // Invisible click hitbox cylinder for easy raycasting
     const hitbox = new THREE.Mesh(
       new THREE.CylinderGeometry(0.55, 0.55, 2.3, 8),
       new THREE.MeshBasicMaterial({ visible: false })
@@ -399,16 +451,14 @@ export function createCharacters(scene, town) {
     npcs.push(npcObj);
   }
 
-  /**
-   * 查找主角身边最近的可对话江湖人物
-   */
-  function getNearestNpc(maxDist = 3.4) {
+  function getNearestNpc(maxDist = 3.5) {
     let best = null;
     let bestD = maxDist;
     for (const npc of npcs) {
-      const dx = npc.fig.group.position.x - playerState.x;
-      const dz = npc.fig.group.position.z - playerState.z;
-      const d = Math.hypot(dx, dz);
+      const d = Math.hypot(
+        npc.fig.group.position.x - playerState.x,
+        npc.fig.group.position.z - playerState.z
+      );
       if (d < bestD) {
         bestD = d;
         best = npc;
@@ -418,7 +468,6 @@ export function createCharacters(scene, town) {
   }
 
   function update(elapsed, dt, moveInput) {
-    // 1. Player movement (keyboard / virtual stick overrides click target)
     let vx = moveInput.x;
     let vz = moveInput.z;
 
@@ -455,7 +504,6 @@ export function createCharacters(scene, town) {
       }
 
       const targetAngle = Math.atan2(nx, nz);
-      // Shortest angular interpolation
       let diff = targetAngle - playerState.rotY;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -476,7 +524,6 @@ export function createCharacters(scene, town) {
     playerFig.group.position.set(playerState.x, playerState.y, playerState.z);
     playerFig.group.rotation.y = playerState.rotY;
 
-    // Limb animation
     if (playerState.flourishTimer > 0) {
       playerState.flourishTimer = Math.max(0, playerState.flourishTimer - dt);
       const p = 1 - playerState.flourishTimer / 0.95;
@@ -484,18 +531,18 @@ export function createCharacters(scene, town) {
       playerFig.rightArmPivot.rotation.x = -1.35;
       playerFig.rightArmPivot.rotation.z = -0.85;
       playerFig.leftArmPivot.rotation.x = -0.6;
-      qiRing.scale.setScalar(0.6 + p * 2.8);
-      qiRingMat.opacity = (1 - p) * 0.72;
+      qiRing.scale.setScalar(0.6 + p * 3.0);
+      qiRingMat.opacity = (1 - p) * 0.82;
       if (playerState.flourishTimer === 0 && playerFig.drawnSword) {
         playerFig.drawnSword.visible = false;
-        playerFig.rightArmPivot.rotation.z = 0;
+        playerFig.rightArmPivot.rotation.z = -0.12;
       }
     } else if (playerState.isMoving) {
-      const swing = Math.sin(playerState.walkCycle) * 0.55;
+      const swing = Math.sin(playerState.walkCycle) * 0.52;
       playerFig.leftLegPivot.rotation.x = swing;
       playerFig.rightLegPivot.rotation.x = -swing;
-      playerFig.leftArmPivot.rotation.x = -swing * 0.7;
-      playerFig.rightArmPivot.rotation.x = swing * 0.7;
+      playerFig.leftArmPivot.rotation.x = -swing * 0.65;
+      playerFig.rightArmPivot.rotation.x = swing * 0.65;
       if (playerFig.cloak) {
         playerFig.cloak.rotation.x = 0.28 + Math.sin(playerState.walkCycle * 2) * 0.08;
       }
@@ -506,7 +553,7 @@ export function createCharacters(scene, town) {
       playerFig.leftArmPivot.rotation.x = Math.sin(elapsed * 1.8) * 0.04;
       playerFig.rightArmPivot.rotation.x = -Math.sin(elapsed * 1.8) * 0.04;
       if (playerFig.cloak) {
-        playerFig.cloak.rotation.x = 0.14 + Math.sin(elapsed * 2.1) * 0.04;
+        playerFig.cloak.rotation.x = 0.15 + Math.sin(elapsed * 2.1) * 0.04;
       }
       qiRingMat.opacity = 0;
     }
@@ -515,9 +562,8 @@ export function createCharacters(scene, town) {
       destMarker.scale.setScalar(0.85 + Math.sin(elapsed * 5) * 0.15);
     }
 
-    // 2. NPC idle & sword practice animations
     for (const npc of npcs) {
-      npc.indicator.position.y = 2.32 + Math.sin(elapsed * 2.6 + npc.x) * 0.08;
+      npc.indicator.position.y = 2.35 + Math.sin(elapsed * 2.6 + npc.x) * 0.07;
       npc.indicator.rotation.y = elapsed * 1.4;
 
       if (npc.isPracticing) {
@@ -525,8 +571,7 @@ export function createCharacters(scene, town) {
         npc.fig.rightArmPivot.rotation.x = -1.0 + Math.sin(elapsed * 2.6) * 0.45;
         npc.fig.leftArmPivot.rotation.x = -0.4 + Math.cos(elapsed * 2.6) * 0.25;
       } else if (npc.id === 'ouyang_tie') {
-        // Hammering rhythm at anvil
-        npc.fig.rightArmPivot.rotation.x = -0.45 - Math.abs(Math.sin(elapsed * 3.4)) * 0.75;
+        npc.fig.rightArmPivot.rotation.x = -0.45 - Math.abs(Math.sin(elapsed * 3.4)) * 0.72;
       }
     }
   }
