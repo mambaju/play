@@ -1,111 +1,155 @@
 import * as THREE from 'three';
 
+/**
+ * “天时—画面—玩法—声景”四维联动参数矩阵
+ */
 export const ATMOSPHERE_PRESETS = {
-  misty_day: {
-    id: 'misty_day',
-    label: '烟雨江南',
-    poem: '天青色等烟雨，桃红柳绿映粉墙',
-    skyTop: 0x6f878c,
-    skyMid: 0x95aaaa,
-    fogColor: 0xb4c4c2,
+  morning_mist: {
+    id: 'morning_mist',
+    label: '晨雾微雨',
+    poem: '乳雾锁远桥，早市渔舟带露归',
+    ecologyHint: '早市渔船已靠东岸河埠 · 水面如镜宜摇橹寻踪',
+    skyTop: 0xb9c7c6,
+    skyMid: 0xcfd9d7,
+    fogColor: 0xdce4e2,
+    fogDensity: 0.0215,
+    glowDir: [0.55, 0.32, -0.76],
+    glowColor: 0xf4f7f2,
+    glowStrength: 0.38,
+    moonBreak: 0.0,
+    ambientColor: 0xd8e3e2,
+    ambientIntensity: 1.18,
+    sunColor: 0xf0f5f2,
+    sunIntensity: 0.92,
+    sunPos: [18, 22, -16],
+    waterColor: 0x243b3c,
+    targetWaterLevel: -0.38,
+    rippleStrength: 0.009, // 水面平滑如镜
+    rainIntensity: 0.22,
+    windStrength: 0.55,
+    rainSlantX: 0.55,
+    wetness: 0.42,
+    puddleLevel: 0.32,
+    eaveDripRate: 0.45,
+    curtainOpacity: 0.0,
+    risingMistOpacity: 0.62,
+    lanternGlow: 0.35,
+    windowGlow: 0.25,
+    riverLanternVisible: false,
+    hlodWallColor: 0xc8d2d0,
+    hlodInkColor: 0x5c7073,
+    mountainTint: [0x7c9192, 0x9ab0b0, 0xb8c8c7]
+  },
+  afternoon_plum: {
+    id: 'afternoon_plum',
+    label: '午后梅雨',
+    poem: '青灰漫阴云，瓦当滴水廊下闲',
+    ecologyHint: '露天行走需撑油纸伞或走廊棚 · 廊下竹编弈棋正酣',
+    skyTop: 0x6b8186,
+    skyMid: 0x8fa3a5,
+    fogColor: 0xaababa,
     fogDensity: 0.0145,
-    glowDir: [0.45, 0.42, -0.78],
-    glowColor: 0xe8efe9,
-    glowStrength: 0.35,
-    ambientColor: 0xc8d8d8,
-    ambientIntensity: 1.12,
-    sunColor: 0xebf2f0,
-    sunIntensity: 1.25,
-    sunPos: [18, 28, -16],
-    waterColor: 0x1d3335,
-    rainIntensity: 0.65,
-    lanternGlow: 1.55,
-    windowGlow: 0.85,
-    riverLanternVisible: false,
-    lightningChance: 0,
-    bloomStrength: 0.34,
-    mountainTint: [0x4c6366, 0x677e80, 0x859b9c]
-  },
-  dusk_rain: {
-    id: 'dusk_rain',
-    label: '暮色听雨',
-    poem: '暮霭沉沉楚天阔，朱灯映水卧长桥',
-    skyTop: 0x182636,
-    skyMid: 0x33485a,
-    fogColor: 0x4c5863,
-    fogDensity: 0.0155,
-    glowDir: [-0.62, 0.22, -0.75],
-    glowColor: 0xe89668,
-    glowStrength: 0.75,
-    ambientColor: 0x7a8fa6,
-    ambientIntensity: 0.82,
-    sunColor: 0xffae6b,
+    glowDir: [0.35, 0.52, -0.78],
+    glowColor: 0xe2ece9,
+    glowStrength: 0.26,
+    moonBreak: 0.0,
+    ambientColor: 0xc2d2d3,
+    ambientIntensity: 1.08,
+    sunColor: 0xe3ecea,
     sunIntensity: 1.05,
-    sunPos: [-24, 12, -20],
-    waterColor: 0x13222b,
-    rainIntensity: 0.58,
-    lanternGlow: 2.35,
-    windowGlow: 1.45,
-    riverLanternVisible: true,
-    lightningChance: 0,
-    bloomStrength: 0.48,
-    mountainTint: [0x22303d, 0x2f3e4c, 0x3d4b57]
-  },
-  night_jianghu: {
-    id: 'night_jianghu',
-    label: '夜雨江湖',
-    poem: '江湖夜雨十年灯，寒月流云渡河灯',
-    skyTop: 0x070e17,
-    skyMid: 0x111f2e,
-    fogColor: 0x152331,
-    fogDensity: 0.017,
-    glowDir: [0.35, 0.48, -0.80],
-    glowColor: 0xcbe0f5,
-    glowStrength: 0.92,
-    ambientColor: 0x3f5873,
-    ambientIntensity: 0.56,
-    sunColor: 0x8bb4de,
-    sunIntensity: 0.55,
-    sunPos: [14, 24, -22],
-    waterColor: 0x09131c,
-    rainIntensity: 0.85,
-    lanternGlow: 2.85,
-    windowGlow: 1.85,
-    riverLanternVisible: true,
-    lightningChance: 0.15,
-    bloomStrength: 0.58,
-    mountainTint: [0x0b141e, 0x101c28, 0x142230]
-  },
-  after_rain: {
-    id: 'after_rain',
-    label: '雨后初霁',
-    poem: '宿雨初收山色新，落花吹絮渡桥来',
-    skyTop: 0x5c8596,
-    skyMid: 0x9ab8be,
-    fogColor: 0xcdd8d2,
-    fogDensity: 0.0095,
-    glowDir: [0.55, 0.42, 0.72],
-    glowColor: 0xfff0cf,
-    glowStrength: 0.70,
-    ambientColor: 0xdbe8e4,
-    ambientIntensity: 1.2,
-    sunColor: 0xfff1d6,
-    sunIntensity: 1.95,
-    sunPos: [24, 26, 16],
-    waterColor: 0x1f3b3d,
-    rainIntensity: 0.05,
-    lanternGlow: 0.45,
-    windowGlow: 0.22,
+    sunPos: [16, 28, -14],
+    waterColor: 0x1c3234,
+    targetWaterLevel: -0.38,
+    rippleStrength: 0.022,
+    rainIntensity: 0.56,
+    windStrength: 0.85,
+    rainSlantX: 0.95,
+    wetness: 0.60, // 墙面湿润度约 60%
+    puddleLevel: 0.52,
+    eaveDripRate: 0.78, // 瓦当缓慢断续滴水
+    curtainOpacity: 0.0,
+    risingMistOpacity: 0.30,
+    lanternGlow: 0.95,
+    windowGlow: 0.68,
     riverLanternVisible: false,
-    lightningChance: 0,
-    bloomStrength: 0.26,
-    mountainTint: [0x45615c, 0x617d78, 0x829e98]
+    hlodWallColor: 0x9aa9a8,
+    hlodInkColor: 0x3b4e52,
+    mountainTint: [0x4a6063, 0x647a7d, 0x819698]
+  },
+  dusk_downpour: {
+    id: 'dusk_downpour',
+    label: '黄昏骤雨',
+    poem: '乌云催急雨，涨水没阶客归檐',
+    ecologyHint: '河水上涨已淹没低矮河埠与桥底 · 镇民涌入茶肆檐下避雨',
+    skyTop: 0x14202c,
+    skyMid: 0x293a49,
+    fogColor: 0x3b4956,
+    fogDensity: 0.0172,
+    glowDir: [-0.62, 0.20, -0.75],
+    glowColor: 0xd98455,
+    glowStrength: 0.52,
+    moonBreak: 0.0,
+    ambientColor: 0x6b8096,
+    ambientIntensity: 0.74,
+    sunColor: 0xefa265,
+    sunIntensity: 0.78,
+    sunPos: [-22, 12, -18],
+    waterColor: 0x101f27,
+    targetWaterLevel: -0.05, // 河水暴涨淹没低处石阶与桥底步道！
+    rippleStrength: 0.042,
+    rainIntensity: 0.94,
+    windStrength: 1.78, // 强风带动柳枝斜摆
+    rainSlantX: 2.35,
+    wetness: 0.96,
+    puddleLevel: 0.88, // 地面大面积积水
+    eaveDripRate: 1.0,
+    curtainOpacity: 0.42, // 屋檐连成晶莹水帘！
+    risingMistOpacity: 0.38,
+    lanternGlow: 2.35,
+    windowGlow: 1.55,
+    riverLanternVisible: false,
+    hlodWallColor: 0x45535e,
+    hlodInkColor: 0x1b2733,
+    mountainTint: [0x1c2833, 0x263442, 0x31404e]
+  },
+  night_clearing: {
+    id: 'night_clearing',
+    label: '夜雨初霁',
+    poem: '云裂透冷月，水洼揉碎绯红灯',
+    ecologyHint: '残雨滴落水洼 · 河灯夜市开启，古渡泥地浮现清晰脚印',
+    skyTop: 0x07101c,
+    skyMid: 0x122234,
+    fogColor: 0x162636,
+    fogDensity: 0.0150,
+    glowDir: [0.34, 0.46, -0.82],
+    glowColor: 0xd4e8fc,
+    glowStrength: 1.08,
+    moonBreak: 1.0, // 云层裂开透出冷月光！
+    ambientColor: 0x435e7a,
+    ambientIntensity: 0.58,
+    sunColor: 0x9ec4eb,
+    sunIntensity: 0.68,
+    sunPos: [14, 24, -24],
+    waterColor: 0x08131d,
+    targetWaterLevel: -0.38,
+    rippleStrength: 0.025,
+    rainIntensity: 0.0, // 雨停云散，仅余屋檐零星残水滴落水洼！
+    windStrength: 0.45,
+    rainSlantX: 0.3,
+    wetness: 0.78, // 石板残留湿润与积水倒影
+    puddleLevel: 0.74,
+    eaveDripRate: 0.26, // 屋檐零星残水滴入水洼
+    curtainOpacity: 0.0,
+    risingMistOpacity: 0.58, // 薄雾从水面升腾
+    lanternGlow: 2.75,
+    windowGlow: 1.75,
+    riverLanternVisible: true,
+    hlodWallColor: 0x223344,
+    hlodInkColor: 0x0b1520,
+    mountainTint: [0x0b1520, 0x101d2b, 0x152536]
   }
 };
 
-/**
- * 构建水墨流云天空穹顶着色器（带地平线雾气过渡、暮色霞光/夜雨寒月光晕）
- */
 function createAtmosphericSkyDome() {
   const geom = new THREE.SphereGeometry(168, 32, 20);
   const mat = new THREE.ShaderMaterial({
@@ -113,12 +157,13 @@ function createAtmosphericSkyDome() {
     depthWrite: false,
     fog: false,
     uniforms: {
-      uTopColor: { value: new THREE.Color(0x6f878c) },
-      uMidColor: { value: new THREE.Color(0x95aaaa) },
-      uHorizonColor: { value: new THREE.Color(0xb4c4c2) },
-      uGlowDir: { value: new THREE.Vector3(0.45, 0.42, -0.78).normalize() },
-      uGlowColor: { value: new THREE.Color(0xe8efe9) },
-      uGlowStrength: { value: 0.35 },
+      uTopColor: { value: new THREE.Color(0x6b8186) },
+      uMidColor: { value: new THREE.Color(0x8fa3a5) },
+      uHorizonColor: { value: new THREE.Color(0xaababa) },
+      uGlowDir: { value: new THREE.Vector3(0.35, 0.52, -0.78).normalize() },
+      uGlowColor: { value: new THREE.Color(0xe2ece9) },
+      uGlowStrength: { value: 0.26 },
+      uMoonBreak: { value: 0.0 },
       uTime: { value: 0 }
     },
     vertexShader: `
@@ -136,6 +181,7 @@ function createAtmosphericSkyDome() {
       uniform vec3 uGlowDir;
       uniform vec3 uGlowColor;
       uniform float uGlowStrength;
+      uniform float uMoonBreak;
       uniform float uTime;
 
       float hash(vec2 p) {
@@ -166,24 +212,22 @@ function createAtmosphericSkyDome() {
         vec3 d = normalize(vWorldDir);
         float h = clamp(d.y, 0.0, 1.0);
 
-        // Smooth 3-tier sky wash
         vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
         col = mix(col, uTopColor, smoothstep(0.24, 0.85, h));
 
-        // Subtle drifting ink-wash clouds in mid/upper sky
-        vec2 cloudUV = d.xz / (d.y + 0.28) * 1.4 + vec2(uTime * 0.012, uTime * 0.006);
+        vec2 cloudUV = d.xz / (d.y + 0.28) * 1.45 + vec2(uTime * 0.014, uTime * 0.007);
         float clouds = fbm(cloudUV);
-        float cloudMask = smoothstep(0.06, 0.45, h) * (1.0 - smoothstep(0.55, 0.95, h));
-        col = mix(col, mix(uMidColor, uHorizonColor, 0.55), (clouds - 0.45) * 0.32 * cloudMask);
+        float cloudMask = smoothstep(0.05, 0.45, h) * (1.0 - smoothstep(0.58, 0.95, h));
+        col = mix(col, mix(uMidColor, uHorizonColor, 0.55), (clouds - 0.45) * 0.36 * cloudMask);
 
-        // Veiled Moon / Twilight Horizon Glow
+        // Cloud rift parting around cold silver moon during 夜雨初霁 ("云层裂开透出冷月光")
         float sunDot = max(dot(d, normalize(uGlowDir)), 0.0);
-        float wideHalo = pow(sunDot, 5.0) * 0.38;
-        float coreHalo = pow(sunDot, 48.0) * 0.65;
-        float moonDisc = smoothstep(0.9982, 0.9993, sunDot) * 0.75;
-        col += uGlowColor * (wideHalo + coreHalo + moonDisc) * uGlowStrength * (0.65 + 0.35 * clouds);
+        float rift = mix(0.65 + 0.35 * clouds, smoothstep(0.32, 0.78, (1.0 - clouds) + pow(sunDot, 8.0) * 0.6), uMoonBreak);
+        float wideHalo = pow(sunDot, 6.0) * 0.36;
+        float coreHalo = pow(sunDot, 54.0) * 0.72;
+        float moonDisc = smoothstep(0.9983, 0.9994, sunDot) * (0.65 + 0.55 * uMoonBreak);
+        col += uGlowColor * (wideHalo + coreHalo + moonDisc) * uGlowStrength * rift;
 
-        // Soft horizon mist blend at base
         col = mix(uHorizonColor, col, smoothstep(-0.02, 0.09, d.y));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -196,7 +240,7 @@ function createAtmosphericSkyDome() {
 }
 
 /**
- * 构建烟雨细丝、水波涟漪、江面流岚、荷花河灯与落花飞叶天气系统
+ * 构建屋檐瓦当水线与水帘、细雨粒子、水面升腾薄雾、泥炉白汽、收伞甩水珠与祈福河灯系统
  */
 export function createWeatherSystem(scene, town) {
   const group = new THREE.Group();
@@ -206,13 +250,12 @@ export function createWeatherSystem(scene, town) {
   scene.add(skyDome);
 
   // =========================================================================
-  // 1. 如丝细雨 (1,800 Silky Translucent Rain Streaks)
+  // 1. 天空雨丝 (1,600 Fine Rain Streaks)
   // =========================================================================
-  const MAX_DROPS = 1800;
+  const MAX_DROPS = 1600;
   const rainPositions = new Float32Array(MAX_DROPS * 6);
   const rainSpeeds = new Float32Array(MAX_DROPS);
   const rainSeeds = new Float32Array(MAX_DROPS * 3);
-
   const areaSpan = 44;
   const maxH = 22;
 
@@ -228,7 +271,7 @@ export function createWeatherSystem(scene, town) {
   const rainMat = new THREE.LineBasicMaterial({
     color: 0xdce8ea,
     transparent: true,
-    opacity: 0.20,
+    opacity: 0.18,
     depthWrite: false
   });
   const rainLines = new THREE.LineSegments(rainGeom, rainMat);
@@ -236,53 +279,125 @@ export function createWeatherSystem(scene, town) {
   group.add(rainLines);
 
   // =========================================================================
-  // 2. 雨滴落水与青石街面涟漪
+  // 2. 屋檐瓦当“水线”系统（小雨断续滴水 + 大雨连续晶莹水帘 + 砸落石板/水缸细碎水花！）
   // =========================================================================
-  const RIPPLE_COUNT = 64;
-  const rippleGeom = new THREE.RingGeometry(0.045, 0.072, 18);
+  const EAVE_DROP_COUNT = 180;
+  const eaveDropPos = new Float32Array(EAVE_DROP_COUNT * 6);
+  const eaveDrops = [];
+  for (let i = 0; i < EAVE_DROP_COUNT; i++) {
+    eaveDrops.push({
+      x: 0,
+      y: -99,
+      z: 0,
+      vy: 0,
+      groundY: 0,
+      wait: Math.random() * 1.8
+    });
+  }
+  const eaveDropGeom = new THREE.BufferGeometry();
+  eaveDropGeom.setAttribute('position', new THREE.BufferAttribute(eaveDropPos, 3));
+  const eaveDropMat = new THREE.LineBasicMaterial({
+    color: 0xe6f4f7,
+    transparent: true,
+    opacity: 0.52,
+    depthWrite: false
+  });
+  const eaveDropLines = new THREE.LineSegments(eaveDropGeom, eaveDropMat);
+  eaveDropLines.frustumCulled = false;
+  group.add(eaveDropLines);
+
+  // Continuous Eave Water Curtains for Downpours ("黄昏骤雨时屋檐连成晶莹水帘")
+  const curtainMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uOpacity: { value: 0.0 }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      uniform float uOpacity;
+      float hash(float n) { return fract(sin(n) * 43758.5453); }
+      void main() {
+        if (uOpacity < 0.01) discard;
+        // Dense vertical tile-spacing water threads streaming down from eave tips
+        float tileCol = sin(vUv.x * 165.0) * 0.5 + 0.5;
+        float thread = smoothstep(0.55, 0.96, tileCol);
+        float streak = fract(vUv.y * 2.5 + uTime * 3.8 + hash(floor(vUv.x * 52.0)));
+        float shimmer = 0.45 + 0.55 * smoothstep(0.15, 0.85, streak);
+        // Fade gently toward ground & brighten splash fringe at very bottom
+        float vertMask = mix(0.32, 1.0, vUv.y) + smoothstep(0.08, 0.0, vUv.y) * 0.55;
+        float alpha = thread * shimmer * vertMask * uOpacity;
+        gl_FragColor = vec4(0.84, 0.93, 0.96, alpha);
+      }
+    `
+  });
+
+  const curtainGroup = new THREE.Group();
+  group.add(curtainGroup);
+  for (const el of town.eaveLines) {
+    const dx = el.x1 - el.x0;
+    const dz = el.z1 - el.z0;
+    const len = Math.hypot(dx, dz);
+    const h = el.y - el.groundY;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(len, h), curtainMat);
+    plane.position.set((el.x0 + el.x1) * 0.5, el.groundY + h * 0.5, (el.z0 + el.z1) * 0.5);
+    plane.rotation.y = -Math.atan2(dz, dx);
+    curtainGroup.add(plane);
+  }
+
+  // =========================================================================
+  // 3. 河面与石板水洼同心圆涟漪（含瓦当滴水与青石水缸落点涟漪！）
+  // =========================================================================
+  const RIPPLE_COUNT = 76;
+  const rippleGeom = new THREE.RingGeometry(0.038, 0.066, 16);
   rippleGeom.rotateX(-Math.PI * 0.5);
 
   const ripples = [];
   for (let i = 0; i < RIPPLE_COUNT; i++) {
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xdfeff0,
+      color: 0xe2f2f5,
       transparent: true,
       opacity: 0,
       depthWrite: false
     });
     const mesh = new THREE.Mesh(rippleGeom, mat);
     group.add(mesh);
-    const rObj = {
+    ripples.push({
       mesh,
       mat,
       age: Math.random(),
-      duration: 0.7 + Math.random() * 0.55
-    };
-    ripples.push(rObj);
-    respawnRipple(rObj);
+      duration: 0.65 + Math.random() * 0.5
+    });
   }
 
-  function respawnRipple(r) {
-    if (Math.random() < 0.58) {
-      r.mesh.position.set((Math.random() - 0.5) * 9.2, -0.33, (Math.random() - 0.5) * 50);
-    } else {
-      const bank = Math.random() < 0.5 ? -1 : 1;
-      const rx = bank * (5.8 + Math.random() * 8.5);
-      const rz = (Math.random() - 0.5) * 42;
-      r.mesh.position.set(rx, town.getGroundHeight(rx, rz) + 0.02, rz);
-    }
+  let rippleCursor = 0;
+  function spawnSplashAt(x, y, z) {
+    const r = ripples[rippleCursor];
+    rippleCursor = (rippleCursor + 1) % RIPPLE_COUNT;
+    r.age = 0.01;
+    r.mesh.position.set(x, y + 0.018, z);
   }
 
   // =========================================================================
-  // 3. 江面低空流岚薄雾 (Soft Drifting River Mist Wisps)
+  // 4. 水面升腾薄雾 (Rising River Mist — 晨雾微雨与夜雨初霁尤盛)
   // =========================================================================
   const mistCanvas = document.createElement('canvas');
   mistCanvas.width = 128;
   mistCanvas.height = 128;
   const mctx = mistCanvas.getContext('2d');
   const mg = mctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  mg.addColorStop(0, 'rgba(225, 238, 238, 0.18)');
-  mg.addColorStop(0.55, 'rgba(212, 228, 229, 0.07)');
+  mg.addColorStop(0, 'rgba(228, 240, 240, 0.22)');
+  mg.addColorStop(0.55, 'rgba(212, 228, 229, 0.08)');
   mg.addColorStop(1, 'rgba(212, 228, 229, 0)');
   mctx.fillStyle = mg;
   mctx.fillRect(0, 0, 128, 128);
@@ -297,20 +412,79 @@ export function createWeatherSystem(scene, town) {
   });
 
   const mistPuffs = [];
-  for (let i = 0; i < 16; i++) {
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 4.2), mistMat);
-    plane.position.set((Math.random() - 0.5) * 12, 0.5 + Math.random() * 1.2, -32 + i * 4.2);
+  for (let i = 0; i < 18; i++) {
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 3.8), mistMat);
+    plane.position.set((Math.random() - 0.5) * 9.5, 0.1 + Math.random() * 1.6, -34 + i * 4.0);
     group.add(plane);
     mistPuffs.push({
       mesh: plane,
       baseX: plane.position.x,
-      speed: 0.4 + Math.random() * 0.3,
+      riseSpeed: 0.16 + Math.random() * 0.14,
+      driftSpeed: 0.35 + Math.random() * 0.25,
       phase: i * 0.9
     });
   }
 
   // =========================================================================
-  // 4. 漂流荷花河灯 (Glowing Lotus River Lanterns with Soft Halo Sprites)
+  // 5. 炭火泥炉袅袅白汽 + 收伞抖落水珠粒子系统！
+  // =========================================================================
+  const steamGroup = new THREE.Group();
+  group.add(steamGroup);
+  const steamPuffs = [];
+  for (let i = 0; i < 12; i++) {
+    const sm = new THREE.MeshBasicMaterial({
+      map: mistTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), sm);
+    steamGroup.add(sp);
+    steamPuffs.push({
+      mesh: sp,
+      mat: sm,
+      age: i / 12
+    });
+  }
+  let teaSteamIntensity = 0.25; // 0.25 = gentle warm stove, 1.0 = brisk "蟹眼泡" boiling!
+
+  // Umbrella shake water-droplet burst ("收伞进屋轻轻一抖，甩落一圈水珠粒子")
+  const SHAKE_DROP_COUNT = 36;
+  const shakeDrops = [];
+  const shakeGeom = new THREE.SphereGeometry(0.022, 5, 5);
+  const shakeMat = new THREE.MeshBasicMaterial({
+    color: 0xe6f6fa,
+    transparent: true,
+    opacity: 0.85
+  });
+  for (let i = 0; i < SHAKE_DROP_COUNT; i++) {
+    const m = new THREE.Mesh(shakeGeom, shakeMat);
+    m.visible = false;
+    group.add(m);
+    shakeDrops.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0 });
+  }
+
+  function spawnUmbrellaShakeDroplets(origin) {
+    for (let i = 0; i < SHAKE_DROP_COUNT; i++) {
+      const ang = (i / SHAKE_DROP_COUNT) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const spd = 1.6 + Math.random() * 1.8;
+      const d = shakeDrops[i];
+      d.mesh.position.set(
+        origin.x + Math.cos(ang) * 0.45,
+        origin.y + 1.55 + (Math.random() - 0.5) * 0.2,
+        origin.z + Math.sin(ang) * 0.45
+      );
+      d.vx = Math.cos(ang) * spd;
+      d.vy = 0.8 + Math.random() * 1.1;
+      d.vz = Math.sin(ang) * spd;
+      d.life = 0.55 + Math.random() * 0.25;
+      d.mesh.visible = true;
+    }
+  }
+
+  // =========================================================================
+  // 6. 漂流荷花河灯 & 玩家亲手放河灯祈福！
   // =========================================================================
   const riverLanternGroup = new THREE.Group();
   group.add(riverLanternGroup);
@@ -318,92 +492,74 @@ export function createWeatherSystem(scene, town) {
   const lotusFlameMat = new THREE.MeshStandardMaterial({
     color: 0xffca7a,
     emissive: new THREE.Color(0xff8424),
-    emissiveIntensity: 2.4,
+    emissiveIntensity: 2.5,
     roughness: 0.25
   });
   const lotusBaseMat = new THREE.MeshStandardMaterial({
     color: 0xeb7a8e,
     emissive: new THREE.Color(0xb03048),
-    emissiveIntensity: 0.95,
+    emissiveIntensity: 1.0,
     roughness: 0.45
   });
 
-  for (let i = 0; i < 16; i++) {
+  function createLotusLampMesh(scale = 1) {
     const rl = new THREE.Group();
+    rl.scale.setScalar(scale);
     const petals = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.11, 0.09, 7), lotusBaseMat);
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), lotusFlameMat);
     flame.position.y = 0.08;
     const halo = new THREE.Sprite(town.mats.lanternHalo);
-    halo.position.y = 0.12;
-    halo.scale.set(0.95, 0.95, 1);
+    halo.position.y = 0.14;
+    halo.scale.set(1.05, 1.05, 1);
     rl.add(petals, flame, halo);
+    return rl;
+  }
 
+  for (let i = 0; i < 16; i++) {
+    const rl = createLotusLampMesh(1);
     const startZ = -34 + i * 4.4;
     const startX = Math.sin(i * 3.7) * 1.9;
-    rl.position.set(startX, -0.32, startZ);
+    rl.position.set(startX, -0.35, startZ);
     riverLanternGroup.add(rl);
     riverLanterns.push({
       group: rl,
       x: startX,
       z: startZ,
-      speed: 0.68 + (i % 3) * 0.14,
+      speed: 0.65 + (i % 3) * 0.14,
       phase: i * 1.3
     });
   }
 
-  // =========================================================================
-  // 5. 烟雨落花与竹叶微粒 (Drifting Pink Peach Petals & Bamboo Leaves!)
-  // =========================================================================
-  const PETAL_COUNT = 80;
-  const petalGeom = new THREE.CircleGeometry(0.055, 5);
-  const pinkPetalMat = new THREE.MeshStandardMaterial({
-    color: 0xf5b3c4,
-    emissive: new THREE.Color(0x521c2a),
-    emissiveIntensity: 0.25,
-    roughness: 0.6,
-    side: THREE.DoubleSide
-  });
-  const bambooLeafMat = new THREE.MeshStandardMaterial({
-    color: 0x5c8558,
-    roughness: 0.68,
-    side: THREE.DoubleSide
-  });
-
-  const petals = [];
-  for (let i = 0; i < PETAL_COUNT; i++) {
-    const isPetal = i % 3 !== 0;
-    const m = new THREE.Mesh(petalGeom, isPetal ? pinkPetalMat : bambooLeafMat);
-    if (!isPetal) m.scale.set(1.8, 0.55, 1);
-    m.position.set(
-      (Math.random() - 0.5) * 34,
-      1 + Math.random() * 7,
-      (Math.random() - 0.5) * 38
-    );
-    group.add(m);
-    petals.push({
-      mesh: m,
-      vx: 0.42 + Math.random() * 0.45,
-      vy: -(0.45 + Math.random() * 0.38),
-      vz: 0.22 + Math.random() * 0.35,
-      spin: 1.4 + Math.random() * 2.2,
-      phase: i * 0.7
+  function releasePlayerRiverLantern(x, z) {
+    riverLanternGroup.visible = true;
+    const rl = createLotusLampMesh(1.25);
+    const clampedX = THREE.MathUtils.clamp(x, -3.6, 3.6);
+    rl.position.set(clampedX, town.getWaterLevel() + 0.03, z);
+    riverLanternGroup.add(rl);
+    riverLanterns.push({
+      group: rl,
+      x: clampedX,
+      z,
+      speed: 0.72,
+      phase: Math.random() * 6.28
     });
+    spawnSplashAt(clampedX, town.getWaterLevel(), z);
   }
 
-  // Scene Lights
-  const ambientLight = new THREE.AmbientLight(0xc8d8d8, 1.12);
+  //Scene Lights
+  const ambientLight = new THREE.AmbientLight(0xc2d2d3, 1.08);
   scene.add(ambientLight);
 
   const hemiLight = new THREE.HemisphereLight(0xdce8e8, 0x2c3834, 0.6);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xebf2f0, 1.25);
-  sunLight.position.set(18, 28, -16);
+  const sunLight = new THREE.DirectionalLight(0xe3ecea, 1.05);
+  sunLight.position.set(16, 28, -14);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 92;
-  const d = 28;
+  sunLight.shadow.camera.far = 96;
+  const d = 30;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
@@ -411,30 +567,35 @@ export function createWeatherSystem(scene, town) {
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
 
-  scene.fog = new THREE.FogExp2(0xb4c4c2, 0.0145);
+  scene.fog = new THREE.FogExp2(0xaababa, 0.0145);
 
   const state = {
-    presetId: 'misty_day',
-    rainIntensity: 0.65,
+    presetId: 'afternoon_plum',
+    rainIntensity: 0.56,
+    windStrength: 0.85,
+    rainSlantX: 0.95,
+    wetness: 0.60,
+    puddleLevel: 0.52,
+    eaveDripRate: 0.78,
+    curtainOpacity: 0.0,
+    risingMistOpacity: 0.30,
     fogScale: 1.0,
-    lightningFlash: 0,
-    baseFogDensity: 0.0145,
-    bloomStrength: 0.34
+    baseFogDensity: 0.0145
   };
 
-  let onBloomChange = null;
-  function setBloomCallback(fn) {
-    onBloomChange = fn;
-  }
-
   function applyPreset(presetId) {
-    const p = ATMOSPHERE_PRESETS[presetId] || ATMOSPHERE_PRESETS.misty_day;
+    const p = ATMOSPHERE_PRESETS[presetId] || ATMOSPHERE_PRESETS.afternoon_plum;
     state.presetId = p.id;
     state.rainIntensity = p.rainIntensity;
+    state.windStrength = p.windStrength;
+    state.rainSlantX = p.rainSlantX;
+    state.wetness = p.wetness;
+    state.puddleLevel = p.puddleLevel;
+    state.eaveDripRate = p.eaveDripRate;
+    state.curtainOpacity = p.curtainOpacity;
+    state.risingMistOpacity = p.risingMistOpacity;
     state.baseFogDensity = p.fogDensity;
-    state.bloomStrength = p.bloomStrength;
 
-    // Update sky dome shader uniforms
     const u = skyDome.material.uniforms;
     u.uTopColor.value.setHex(p.skyTop);
     u.uMidColor.value.setHex(p.skyMid);
@@ -442,6 +603,7 @@ export function createWeatherSystem(scene, town) {
     u.uGlowDir.value.set(...p.glowDir).normalize();
     u.uGlowColor.value.setHex(p.glowColor);
     u.uGlowStrength.value = p.glowStrength;
+    u.uMoonBreak.value = p.moonBreak;
 
     scene.fog.color.setHex(p.fogColor);
     scene.fog.density = p.fogDensity * state.fogScale;
@@ -452,53 +614,73 @@ export function createWeatherSystem(scene, town) {
     sunLight.intensity = p.sunIntensity;
     sunLight.position.set(...p.sunPos);
 
+    curtainMat.uniforms.uOpacity.value = p.curtainOpacity;
+    mistMat.opacity = p.risingMistOpacity * state.fogScale;
     riverLanternGroup.visible = p.riverLanternVisible;
 
     town.applyAtmosphere({
+      presetId: p.id,
       lanternGlow: p.lanternGlow,
       windowGlow: p.windowGlow,
-      wetness: Math.max(0.24, p.rainIntensity),
+      wetness: p.wetness,
+      puddleLevel: p.puddleLevel,
+      targetWaterLevel: p.targetWaterLevel,
+      rippleStrength: p.rippleStrength,
       mountainTint: p.mountainTint,
+      hlodWallColor: p.hlodWallColor,
+      hlodInkColor: p.hlodInkColor,
       waterColor: p.waterColor,
       sunColor: p.sunColor,
       sunDir: new THREE.Vector3(...p.sunPos)
     });
-
-    if (onBloomChange) onBloomChange(p.bloomStrength);
 
     return p;
   }
 
   function setRainIntensity(val) {
     state.rainIntensity = THREE.MathUtils.clamp(val, 0, 1);
+    state.wetness = THREE.MathUtils.clamp(Math.max(state.wetness * 0.7, state.rainIntensity), 0.18, 0.98);
+    state.puddleLevel = THREE.MathUtils.clamp(state.rainIntensity * 0.92, 0.15, 0.92);
+    state.eaveDripRate = THREE.MathUtils.clamp(0.18 + state.rainIntensity * 0.85, 0.1, 1.0);
+    state.curtainOpacity = state.rainIntensity > 0.72 ? (state.rainIntensity - 0.72) * 1.55 : 0.0;
+    curtainMat.uniforms.uOpacity.value = state.curtainOpacity;
+
     const p = ATMOSPHERE_PRESETS[state.presetId];
     town.applyAtmosphere({
+      presetId: p.id,
       lanternGlow: p.lanternGlow,
       windowGlow: p.windowGlow,
-      wetness: Math.max(0.15, state.rainIntensity)
+      wetness: state.wetness,
+      puddleLevel: state.puddleLevel,
+      targetWaterLevel: state.rainIntensity > 0.82 ? -0.05 : p.targetWaterLevel,
+      rippleStrength: 0.01 + state.rainIntensity * 0.034
     });
   }
 
   function setFogScale(scale) {
     state.fogScale = THREE.MathUtils.clamp(scale, 0.35, 1.85);
     scene.fog.density = state.baseFogDensity * state.fogScale;
-    mistMat.opacity = THREE.MathUtils.clamp(0.42 * state.fogScale, 0.08, 0.78);
+    mistMat.opacity = THREE.MathUtils.clamp(state.risingMistOpacity * state.fogScale, 0.08, 0.85);
   }
 
   function update(elapsed, dt, focusTarget, camera) {
     skyDome.position.copy(camera.position);
     skyDome.material.uniforms.uTime.value = elapsed;
+    curtainMat.uniforms.uTime.value = elapsed;
 
+    const waterY = town.getWaterLevel();
+
+    // 1. Sky Rain Streaks
     const activeDrops = Math.floor(MAX_DROPS * state.rainIntensity);
-    rainLines.visible = activeDrops > 10;
-    rainMat.opacity = 0.11 + state.rainIntensity * 0.16;
+    rainLines.visible = activeDrops > 8;
+    rainMat.opacity = 0.10 + state.rainIntensity * 0.17;
 
     if (rainLines.visible) {
       const cx = focusTarget.x;
       const cz = focusTarget.z;
-      const slantX = 1.15;
-      const slantZ = 0.45;
-      const streakLen = 0.48 + state.rainIntensity * 0.24;
+      const slantX = state.rainSlantX;
+      const slantZ = 0.45 * state.windStrength;
+      const streakLen = 0.46 + state.rainIntensity * 0.28;
 
       for (let i = 0; i < MAX_DROPS; i++) {
         const idx = i * 6;
@@ -507,21 +689,19 @@ export function createWeatherSystem(scene, town) {
           rainPositions[idx + 4] = -999;
           continue;
         }
-
         let rx = rainSeeds[i * 3];
         let ry = rainSeeds[i * 3 + 1];
         let rz = rainSeeds[i * 3 + 2];
 
-        ry -= rainSpeeds[i] * dt * (0.72 + state.rainIntensity * 0.42);
-        rx += slantX * dt * 2.1;
-        rz += slantZ * dt * 2.1;
+        ry -= rainSpeeds[i] * dt * (0.72 + state.rainIntensity * 0.45);
+        rx += slantX * dt * 2.2;
+        rz += slantZ * dt * 2.2;
 
         if (ry < -0.4) {
           ry = maxH;
           rx = (Math.random() - 0.5) * areaSpan;
           rz = (Math.random() - 0.5) * areaSpan;
         }
-
         rainSeeds[i * 3] = rx;
         rainSeeds[i * 3 + 1] = ry;
         rainSeeds[i * 3 + 2] = rz;
@@ -531,85 +711,162 @@ export function createWeatherSystem(scene, town) {
         rainPositions[idx] = wx;
         rainPositions[idx + 1] = ry;
         rainPositions[idx + 2] = wz;
-        rainPositions[idx + 3] = wx - slantX * 0.10;
+        rainPositions[idx + 3] = wx - slantX * 0.11;
         rainPositions[idx + 4] = ry + streakLen;
-        rainPositions[idx + 5] = wz - slantZ * 0.10;
+        rainPositions[idx + 5] = wz - slantZ * 0.11;
       }
       rainGeom.attributes.position.needsUpdate = true;
     }
 
-    const activeRipples = Math.floor(RIPPLE_COUNT * state.rainIntensity);
+    // 2. Eave Tile Droplets (瓦当断续滴水 -> 砸落石板与水缸溅花！)
+    const activeEaveDrops = Math.floor(EAVE_DROP_COUNT * state.eaveDripRate);
+    const eaves = town.eaveLines;
+    for (let i = 0; i < EAVE_DROP_COUNT; i++) {
+      const idx = i * 6;
+      const ed = eaveDrops[i];
+      if (i >= activeEaveDrops || eaves.length === 0) {
+        eaveDropPos[idx + 1] = -999;
+        eaveDropPos[idx + 4] = -999;
+        continue;
+      }
+      if (ed.wait > 0) {
+        ed.wait -= dt * (0.6 + state.eaveDripRate * 1.4);
+        if (ed.wait <= 0) {
+          // 15% of droplets drip directly into the stone rainwater vat!
+          if (town.waterVats.length > 0 && i % 7 === 0) {
+            const v = town.waterVats[0];
+            ed.x = v.x + (Math.random() - 0.5) * 0.35;
+            ed.z = v.z + (Math.random() - 0.5) * 0.35;
+            ed.y = 3.42;
+            ed.groundY = v.y;
+          } else {
+            const seg = eaves[i % eaves.length];
+            const u = Math.random();
+            ed.x = THREE.MathUtils.lerp(seg.x0, seg.x1, u);
+            ed.z = THREE.MathUtils.lerp(seg.z0, seg.z1, u);
+            ed.y = seg.y;
+            ed.groundY = seg.groundY;
+          }
+          ed.vy = 1.2;
+        }
+        eaveDropPos[idx + 1] = -999;
+        eaveDropPos[idx + 4] = -999;
+        continue;
+      }
+
+      ed.vy += 14.5 * dt;
+      ed.y -= ed.vy * dt;
+      if (ed.y <= ed.groundY) {
+        spawnSplashAt(ed.x, ed.groundY, ed.z);
+        ed.wait = (1.15 - state.eaveDripRate * 0.85) * (0.4 + Math.random() * 1.4);
+        eaveDropPos[idx + 1] = -999;
+        eaveDropPos[idx + 4] = -999;
+        continue;
+      }
+
+      const dLen = Math.min(0.28, 0.08 + ed.vy * 0.022);
+      eaveDropPos[idx] = ed.x;
+      eaveDropPos[idx + 1] = ed.y;
+      eaveDropPos[idx + 2] = ed.z;
+      eaveDropPos[idx + 3] = ed.x;
+      eaveDropPos[idx + 4] = ed.y + dLen;
+      eaveDropPos[idx + 5] = ed.z;
+    }
+    eaveDropGeom.attributes.position.needsUpdate = true;
+
+    // 3. Ambient Canal & Street Puddle Ripples
+    if (state.rainIntensity > 0.08 && Math.random() < state.rainIntensity * 0.85) {
+      if (Math.random() < 0.62) {
+        spawnSplashAt((Math.random() - 0.5) * 9.0, waterY, focusTarget.z + (Math.random() - 0.5) * 38);
+      } else {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const sx = side * (8.4 + Math.random() * 5.0);
+        const sz = focusTarget.z + (Math.random() - 0.5) * 32;
+        spawnSplashAt(sx, 0.0, sz);
+      }
+    }
+
     for (let i = 0; i < RIPPLE_COUNT; i++) {
       const r = ripples[i];
-      if (i >= activeRipples) {
+      if (r.age <= 0 || r.age >= 1) {
         r.mat.opacity = 0;
         continue;
       }
       r.age += dt / r.duration;
-      if (r.age >= 1) {
-        r.age = 0;
-        respawnRipple(r);
-      }
-      r.mesh.scale.setScalar(0.6 + r.age * 3.6);
-      r.mat.opacity = (1 - r.age) * 0.30 * state.rainIntensity;
+      r.mesh.scale.setScalar(0.55 + r.age * 3.5);
+      r.mat.opacity = Math.max(0, (1 - r.age) * 0.34);
     }
 
+    // 4. Rising River Surface Mist ("薄雾从水面升腾")
     for (const m of mistPuffs) {
-      m.mesh.position.z += m.speed * dt;
-      if (m.mesh.position.z > 35) m.mesh.position.z = -35;
-      m.mesh.position.x = m.baseX + Math.sin(elapsed * 0.35 + m.phase) * 1.6;
+      m.mesh.position.z += m.driftSpeed * dt;
+      m.mesh.position.y += m.riseSpeed * dt;
+      if (m.mesh.position.z > 36) m.mesh.position.z = -36;
+      if (m.mesh.position.y > 2.15) m.mesh.position.y = waterY + 0.15;
+      m.mesh.position.x = m.baseX + Math.sin(elapsed * 0.35 + m.phase) * 1.4;
       m.mesh.lookAt(camera.position.x, m.mesh.position.y, camera.position.z);
     }
 
+    // 5. Charcoal Clay Tea-Stove Rising White Steam ("看着炭火泥炉冒起白汽")
+    const spOrigin = town.teaStoveWorldPos;
+    for (const sp of steamPuffs) {
+      sp.age += dt * (0.45 + teaSteamIntensity * 0.55);
+      if (sp.age >= 1) sp.age -= 1;
+      const h = sp.age * (0.85 + teaSteamIntensity * 0.65);
+      sp.mesh.position.set(
+        spOrigin.x + Math.sin(elapsed * 2.2 + sp.age * 5.0) * 0.09,
+        spOrigin.y + 0.12 + h,
+        spOrigin.z + Math.cos(elapsed * 1.9 + sp.age * 4.0) * 0.09
+      );
+      sp.mesh.scale.setScalar(0.45 + sp.age * (0.9 + teaSteamIntensity * 0.6));
+      sp.mesh.lookAt(camera.position);
+      sp.mat.opacity = Math.sin(sp.age * Math.PI) * (0.14 + teaSteamIntensity * 0.38);
+    }
+
+    // 6. Umbrella Shake Droplet Burst Physics
+    for (const d of shakeDrops) {
+      if (!d.mesh.visible) continue;
+      d.life -= dt;
+      if (d.life <= 0 || d.mesh.position.y < 0.02) {
+        if (d.mesh.position.y <= 0.08) {
+          spawnSplashAt(d.mesh.position.x, 0.0, d.mesh.position.z);
+        }
+        d.mesh.visible = false;
+        continue;
+      }
+      d.vy -= 9.8 * dt;
+      d.mesh.position.x += d.vx * dt;
+      d.mesh.position.y += d.vy * dt;
+      d.mesh.position.z += d.vz * dt;
+    }
+
+    // 7. Floating River Lotus Lanterns
     if (riverLanternGroup.visible) {
       for (const rl of riverLanterns) {
         rl.z += rl.speed * dt;
-        if (rl.z > 36) rl.z = -36;
+        if (rl.z > 38) rl.z = -38;
         rl.group.position.z = rl.z;
-        rl.group.position.x = rl.x + Math.sin(elapsed * 0.7 + rl.phase) * 0.26;
-        rl.group.position.y = -0.32 + Math.sin(elapsed * 2.2 + rl.phase) * 0.022;
+        rl.group.position.x = rl.x + Math.sin(elapsed * 0.7 + rl.phase) * 0.24;
+        rl.group.position.y = waterY + 0.03 + Math.sin(elapsed * 2.2 + rl.phase) * 0.02;
       }
-    }
-
-    for (const pt of petals) {
-      pt.mesh.position.x += (pt.vx + Math.sin(elapsed * 1.4 + pt.phase) * 0.25) * dt;
-      pt.mesh.position.y += pt.vy * dt;
-      pt.mesh.position.z += pt.vz * dt;
-      pt.mesh.rotation.x += pt.spin * dt;
-      pt.mesh.rotation.y += pt.spin * 0.8 * dt;
-      if (pt.mesh.position.y < 0.04) {
-        pt.mesh.position.set(
-          focusTarget.x + (Math.random() - 0.5) * 30,
-          6 + Math.random() * 5,
-          focusTarget.z + (Math.random() - 0.5) * 30
-        );
-      }
-    }
-
-    // Sheet lightning in midnight rainstorm
-    const preset = ATMOSPHERE_PRESETS[state.presetId];
-    if (preset.lightningChance > 0 && state.rainIntensity > 0.4) {
-      if (state.lightningFlash <= 0 && Math.random() < preset.lightningChance * dt) {
-        state.lightningFlash = 0.30;
-      }
-    }
-    if (state.lightningFlash > 0) {
-      state.lightningFlash = Math.max(0, state.lightningFlash - dt);
-      const boost = Math.sin((state.lightningFlash / 0.30) * Math.PI) * 0.5;
-      ambientLight.intensity = preset.ambientIntensity + boost * 1.8;
-    } else {
-      ambientLight.intensity = preset.ambientIntensity;
     }
   }
 
-  applyPreset('dusk_rain');
+  // Start in atmospheric 黄昏骤雨 or 夜雨初霁? Let's start in 午后梅雨 or 黄昏骤雨 — wait:
+  // Starting in 黄昏骤雨 or 夜雨初霁 showcases dramatic warm-vs-cool contrast, or 午后梅雨!
+  // Let's default to 黄昏骤雨 / 夜雨初霁? Actually 夜雨初霁 or 午后梅雨: let's check!
+  // Let's initialize afternoon_plum or dusk_downpour cleanly via applyPreset('dusk_downpour') or let main.js pick!
+  applyPreset('afternoon_plum');
 
   return {
     state,
-    setBloomCallback,
     applyPreset,
     setRainIntensity,
     setFogScale,
+    setTeaSteamIntensity: (v) => { teaSteamIntensity = v; },
+    spawnUmbrellaShakeDroplets,
+    spawnSplashAt,
+    releasePlayerRiverLantern,
     update
   };
 }

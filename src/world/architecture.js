@@ -15,22 +15,33 @@ import {
   createBannerTexture,
   createBambooTexture,
   createGlowHaloTexture,
-  createRafterSoffitTexture
+  createRafterSoffitTexture,
+  createWaterlineMossTexture,
+  createPlantainLeafTexture,
+  createReedFoliageTexture,
+  createRoofWeedTexture,
+  createMuddyFootprintTexture
 } from './textures.js';
+import {
+  enhanceWithPorosityShader,
+  enhanceWithRainFoliageWPO,
+  createInkWashHLODMaterial
+} from './shaders.js';
 
 /**
- * 构建四面闭合的中式歇山/庑殿飞檐翘角屋顶（含正脊、四条戗脊、鸱吻、檐底封檐板与飞椽）
+ * 构建四面闭合中式歇山飞檐翘角屋顶（含正脊、四条弧形戗脊、翘角脊兽、檐底飞椽与瓦缝杂草）
  */
 function createHipGableRoof(width, depth, ridgeHeight, mats, opts = {}) {
   const {
     ridgeRatio = 0.46,
-    cornerLift = 0.46,
-    withRafters = true
+    cornerLift = 0.44,
+    withRafters = true,
+    withWeeds = false
   } = opts;
 
   const group = new THREE.Group();
-  const segX = 16;
-  const segZ = 16;
+  const segX = 14;
+  const segZ = 14;
   const geom = new THREE.PlaneGeometry(width, depth, segX, segZ);
   geom.rotateX(-Math.PI * 0.5);
 
@@ -53,12 +64,11 @@ function createHipGableRoof(width, depth, ridgeHeight, mats, opts = {}) {
   }
 
   for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let z = pos.getZ(i);
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
     const nx = Math.abs(x) / halfW;
     const nz = Math.abs(z) / halfD;
     const y = evalRoofY(x, z);
-
     const sweep = 1 + Math.pow(nx * nz, 2.2) * 0.055;
     pos.setXYZ(i, x * sweep, y, z * sweep);
     uv.setXY(i, (x / width + 0.5) * (width * 0.42), (z / depth + 0.5) * (depth * 0.42));
@@ -70,7 +80,6 @@ function createHipGableRoof(width, depth, ridgeHeight, mats, opts = {}) {
   roofMesh.receiveShadow = true;
   group.add(roofMesh);
 
-  // Dark wooden soffit ceiling with flying-rafter texture (1 mesh instead of 30)
   const soffit = new THREE.Mesh(
     new THREE.BoxGeometry(width * 0.90, 0.09, depth * 0.90),
     withRafters ? mats.rafterSoffit : mats.darkWood
@@ -78,52 +87,59 @@ function createHipGableRoof(width, depth, ridgeHeight, mats, opts = {}) {
   soffit.position.y = 0.06;
   group.add(soffit);
 
-  // Main Ridge Beam (正脊) + Upturned Owl-Tail Finials (鸱吻)
   const mainRidgeLen = ridgeHalf * 2 + 0.3;
   const mainRidge = new THREE.Mesh(
-    new THREE.BoxGeometry(mainRidgeLen, 0.24, 0.22),
+    new THREE.BoxGeometry(mainRidgeLen, 0.23, 0.22),
     mats.ridgeDark
   );
   mainRidge.position.y = ridgeHeight + 0.08;
-  mainRidge.castShadow = true;
   group.add(mainRidge);
 
   for (const sx of [-1, 1]) {
-    const chiwen = new THREE.Mesh(
-      new THREE.ConeGeometry(0.16, 0.52, 4),
-      mats.ridgeDark
-    );
-    chiwen.position.set(sx * (ridgeHalf + 0.1), ridgeHeight + 0.36, 0);
+    const chiwen = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.48, 4), mats.ridgeDark);
+    chiwen.position.set(sx * (ridgeHalf + 0.1), ridgeHeight + 0.34, 0);
     chiwen.rotation.z = -sx * 0.32;
     chiwen.rotation.y = Math.PI * 0.25;
     group.add(chiwen);
   }
 
-  // 4 Curved Diagonal Hip Ridges (四条戗脊直达飞檐翘角)
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const pts = [];
-      for (let k = 0; k <= 8; k++) {
-        const u = k / 8;
-        const px = sx * THREE.MathUtils.lerp(ridgeHalf, halfW * 1.045, u);
-        const pz = sz * THREE.MathUtils.lerp(0, halfD * 1.045, u);
+      for (let k = 0; k <= 6; k++) {
+        const u = k / 6;
+        const px = sx * THREE.MathUtils.lerp(ridgeHalf, halfW * 1.04, u);
+        const pz = sz * THREE.MathUtils.lerp(0, halfD * 1.04, u);
         const py = evalRoofY(px / 1.03, pz / 1.03) + 0.05;
         pts.push(new THREE.Vector3(px, py, pz));
       }
-      const curve = new THREE.CatmullRomCurve3(pts);
       const hipTube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 10, 0.075, 5, false),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 7, 0.07, 5, false),
         mats.ridgeDark
       );
       group.add(hipTube);
 
-      // Upturned corner beast finial (翘角脊兽)
       const tip = pts[pts.length - 1];
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 4), mats.ridgeDark);
-      horn.position.set(tip.x, tip.y + 0.16, tip.z);
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 4), mats.ridgeDark);
+      horn.position.set(tip.x, tip.y + 0.14, tip.z);
       horn.rotation.z = -sx * 0.28;
       horn.rotation.x = sz * 0.28;
       group.add(horn);
+    }
+  }
+
+  // Optional tile-crevice weeds shivering in the rain (瓦缝杂草受雨微颤)
+  if (withWeeds) {
+    for (const [wx, wz] of [
+      [-width * 0.22, depth * 0.32],
+      [width * 0.18, -depth * 0.28],
+      [0.1, depth * 0.38]
+    ]) {
+      const wy = evalRoofY(wx, wz);
+      const tuft = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.38), mats.roofWeed);
+      tuft.position.set(wx, wy + 0.16, wz);
+      tuft.rotation.y = wx * 2.1;
+      group.add(tuft);
     }
   }
 
@@ -131,22 +147,21 @@ function createHipGableRoof(width, depth, ridgeHeight, mats, opts = {}) {
 }
 
 /**
- * 构建六角/四角攒尖飞檐水榭亭顶（含六条垂脊与攒尖宝顶）
+ * 构建六角/四角攒尖飞檐水榭亭顶
  */
 function createPavilionRoof(radius, height, sides, mats) {
   const group = new THREE.Group();
-  const heightSegs = 12;
-  const geom = new THREE.ConeGeometry(radius, height, sides, heightSegs, true);
+  const geom = new THREE.ConeGeometry(radius, height, sides, 10, true);
   const pos = geom.attributes.position;
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const t = (height * 0.5 - y) / height; // 0 = apex, 1 = eave
+    const t = (height * 0.5 - y) / height;
     const flare = Math.pow(t, 1.32);
     const scale = flare / Math.max(t, 0.001);
-    const lift = Math.pow(t, 3.1) * 0.44;
+    const lift = Math.pow(t, 3.1) * 0.42;
     pos.setXYZ(i, x * scale, (1 - Math.pow(t, 0.8)) * height - height * 0.38 + lift, z * scale);
   }
   geom.computeVertexNormals();
@@ -157,47 +172,41 @@ function createPavilionRoof(radius, height, sides, mats) {
   mesh.receiveShadow = true;
   group.add(mesh);
 
-  // Curved corner ribs along the pavilion ridges
   for (let s = 0; s < sides; s++) {
     const ang = (s / sides) * Math.PI * 2 + Math.PI / sides;
     const pts = [];
-    for (let k = 0; k <= 7; k++) {
-      const t = k / 7;
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
       const r = radius * Math.pow(t, 1.32);
-      const y = (1 - Math.pow(t, 0.8)) * height - height * 0.38 + Math.pow(t, 3.1) * 0.44 + 0.04;
+      const y = (1 - Math.pow(t, 0.8)) * height - height * 0.38 + Math.pow(t, 3.1) * 0.42 + 0.04;
       pts.push(new THREE.Vector3(Math.sin(ang) * r, y, Math.cos(ang) * r));
     }
     const rib = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.055, 5, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 6, 0.05, 5, false),
       mats.ridgeDark
     );
     group.add(rib);
   }
 
-  // Bronze lotus gourd finial (宝顶)
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.16, 10), mats.ridgeDark);
-  base.position.y = height * 0.64;
-  group.add(base);
-  const gourd = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), mats.bronze);
-  gourd.position.y = height * 0.78;
+  const gourd = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), mats.bronze);
+  gourd.position.y = height * 0.75;
   group.add(gourd);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 8), mats.bronze);
-  spire.position.y = height * 1.05;
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.38, 8), mats.bronze);
+  spire.position.y = height * 1.02;
   group.add(spire);
 
   return group;
 }
 
 /**
- * 构建徽派阶梯马头墙（封火墙）
+ * 徽派阶梯马头墙
  */
 function createHorseHeadWall(depth, baseHeight, tiers, mats) {
   const group = new THREE.Group();
-  const wallThick = 0.30;
-
+  const wallThick = 0.28;
   for (let i = 0; i < tiers; i++) {
     const tierSpan = depth * (1 - i * 0.25);
-    const tierH = baseHeight + i * 0.68;
+    const tierH = baseHeight + i * 0.66;
     const wall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, tierH, tierSpan), mats.plaster);
     wall.position.y = tierH * 0.5;
     wall.castShadow = true;
@@ -205,15 +214,15 @@ function createHorseHeadWall(depth, baseHeight, tiers, mats) {
     group.add(wall);
 
     const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(wallThick + 0.18, 0.13, tierSpan + 0.30),
+      new THREE.BoxGeometry(wallThick + 0.16, 0.12, tierSpan + 0.28),
       mats.ridgeDark
     );
     cap.position.y = tierH + 0.06;
     group.add(cap);
 
     for (const sz of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 4), mats.ridgeDark);
-      horn.position.set(0, tierH + 0.22, sz * (tierSpan * 0.5 + 0.12));
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.30, 4), mats.ridgeDark);
+      horn.position.set(0, tierH + 0.21, sz * (tierSpan * 0.5 + 0.11));
       horn.rotation.x = sz * 0.44;
       horn.rotation.y = Math.PI * 0.25;
       group.add(horn);
@@ -223,101 +232,95 @@ function createHorseHeadWall(depth, baseHeight, tiers, mats) {
 }
 
 /**
- * 构建朱砂宫灯/绢灯（含柔和暖金辉光光晕 Sprite）
+ * 朱砂绢纱灯笼（克制暖红柔光 + Additive 雾气光晕）
  */
 function createHangingLantern(mats, withPointLight = false) {
   const pivot = new THREE.Group();
 
-  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6), mats.darkWood);
-  cord.position.y = -0.17;
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.32, 6), mats.darkWood);
+  cord.position.y = -0.16;
   pivot.add(cord);
 
-  const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.08, 12), mats.darkWood);
-  topCap.position.y = -0.35;
+  const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.21, 0.07, 10), mats.darkWood);
+  topCap.position.y = -0.34;
   pivot.add(topCap);
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), mats.lantern);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), mats.lantern);
   body.scale.set(0.92, 1.18, 0.92);
-  body.position.y = -0.59;
+  body.position.y = -0.57;
   pivot.add(body);
 
-  const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.13, 0.08, 12), mats.darkWood);
-  botCap.position.y = -0.83;
+  const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.07, 10), mats.darkWood);
+  botCap.position.y = -0.81;
   pivot.add(botCap);
 
-  const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.008, 0.30, 6), mats.cinnabar);
-  tassel.position.y = -1.0;
+  const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.008, 0.28, 6), mats.cinnabar);
+  tassel.position.y = -0.97;
   pivot.add(tassel);
 
-  // Soft warm atmospheric misty-rain halo sprite
   const halo = new THREE.Sprite(mats.lanternHalo);
-  halo.position.set(0, -0.59, 0);
-  halo.scale.set(1.85, 1.85, 1);
+  halo.position.set(0, -0.57, 0);
+  halo.scale.set(1.75, 1.75, 1);
   pivot.add(halo);
 
   let light = null;
   if (withPointLight) {
-    light = new THREE.PointLight(0xff8e3c, 3.6, 16.0, 1.6);
-    light.position.set(0, -0.6, 0);
+    light = new THREE.PointLight(0xff8e3c, 3.2, 15.0, 1.65);
+    light.position.set(0, -0.58, 0);
     pivot.add(light);
   }
 
   return { pivot, light, body, halo };
 }
 
-/**
- * 构建带窗框、窗台与外撑支摘窗扇的江南雕花木窗
- */
 function createDetailedWindow(width, height, mats, withCasement = true) {
   const winGroup = new THREE.Group();
-
   const pane = new THREE.Mesh(new THREE.BoxGeometry(0.08, height, width), mats.windowLattice);
   winGroup.add(pane);
 
-  const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, width + 0.18), mats.darkWood);
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, width + 0.18), mats.darkWood);
   topBar.position.y = height * 0.5 + 0.04;
-  const botSill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, width + 0.24), mats.darkWood);
+  const botSill = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, width + 0.22), mats.darkWood);
   botSill.position.y = -height * 0.5 - 0.04;
   winGroup.add(topBar, botSill);
 
   for (const sz of [-1, 1]) {
-    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, height + 0.14, 0.11), mats.darkWood);
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, height + 0.12, 0.10), mats.darkWood);
     jamb.position.z = sz * (width * 0.5 + 0.04);
     winGroup.add(jamb);
   }
 
+  let shutter = null;
   if (withCasement) {
-    const shutter = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05, height * 0.52, width * 0.96),
-      mats.wood
-    );
-    shutter.position.set(0.22, height * 0.28, 0);
-    shutter.rotation.z = -0.52;
-    shutter.castShadow = true;
+    shutter = new THREE.Mesh(new THREE.BoxGeometry(0.05, height * 0.54, width * 0.96), mats.wood);
+    shutter.position.set(0.20, height * 0.26, 0);
+    shutter.rotation.z = -0.54;
     winGroup.add(shutter);
   }
-
+  winGroup.userData.shutter = shutter;
   return winGroup;
 }
 
 /**
- * 构建精细江南乌篷船（弧形船身、竹篾编织乌篷、船头红灯与木橹）
+ * 江南乌篷摇橹船模型（可供 NPC 航行或玩家亲自登船摇橹驾驶）
  */
-function createWupengBoat(mats) {
+export function createWupengBoat(mats, opts = {}) {
+  const { hasCanopy = true, scale = 1 } = opts;
   const boat = new THREE.Group();
+  boat.scale.setScalar(scale);
 
   const hullShape = new THREE.Shape();
-  hullShape.moveTo(0, -2.7);
-  hullShape.quadraticCurveTo(0.84, -1.25, 0.84, 0);
-  hullShape.quadraticCurveTo(0.84, 1.25, 0, 2.7);
-  hullShape.quadraticCurveTo(-0.84, 1.25, -0.84, 0);
-  hullShape.quadraticCurveTo(-0.84, -1.25, 0, -2.7);
+  hullShape.moveTo(0, -2.75);
+  hullShape.quadraticCurveTo(0.86, -1.25, 0.86, 0);
+  hullShape.quadraticCurveTo(0.86, 1.25, 0, 2.75);
+  hullShape.quadraticCurveTo(-0.86, 1.25, -0.86, 0);
+  hullShape.quadraticCurveTo(-0.86, -1.25, 0, -2.75);
 
   const extrude = new THREE.ExtrudeGeometry(hullShape, {
     depth: 0.34,
     bevelEnabled: true,
-    bevelThickness: 0.09,
-    bevelSize: 0.09,
+    bevelThickness: 0.08,
+    bevelSize: 0.08,
     bevelSegments: 2
   });
   extrude.rotateX(Math.PI * 0.5);
@@ -327,55 +330,61 @@ function createWupengBoat(mats) {
   hull.receiveShadow = true;
   boat.add(hull);
 
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.06, 3.8), mats.wood);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 3.9), mats.wood);
   deck.position.y = 0.24;
   boat.add(deck);
 
-  const canopyGeom = new THREE.CylinderGeometry(0.72, 0.72, 2.25, 14, 1, false, 0, Math.PI);
-  canopyGeom.rotateZ(Math.PI * 0.5);
-  canopyGeom.rotateY(Math.PI * 0.5);
-  const canopy = new THREE.Mesh(canopyGeom, mats.wovenCanopy);
-  canopy.position.set(0, 0.32, -0.1);
-  canopy.scale.set(1, 0.92, 1);
-  canopy.castShadow = true;
-  boat.add(canopy);
+  if (hasCanopy) {
+    const canopyGeom = new THREE.CylinderGeometry(0.72, 0.72, 2.15, 14, 1, false, 0, Math.PI);
+    canopyGeom.rotateZ(Math.PI * 0.5);
+    canopyGeom.rotateY(Math.PI * 0.5);
+    const canopy = new THREE.Mesh(canopyGeom, mats.wovenCanopy);
+    canopy.position.set(0, 0.32, -0.05);
+    canopy.scale.set(1, 0.92, 1);
+    canopy.castShadow = true;
+    boat.add(canopy);
 
-  for (const rz of [-0.95, 0, 0.75]) {
-    const rib = new THREE.Mesh(
-      new THREE.TorusGeometry(0.73, 0.025, 6, 14, Math.PI),
-      mats.darkWood
-    );
-    rib.position.set(0, 0.32, rz);
-    boat.add(rib);
+    for (const rz of [-0.9, 0, 0.75]) {
+      const rib = new THREE.Mesh(
+        new THREE.TorusGeometry(0.73, 0.024, 6, 14, Math.PI),
+        mats.darkWood
+      );
+      rib.position.set(0, 0.32, rz);
+      boat.add(rib);
+    }
   }
 
-  const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.04, 2.7, 6), mats.wood);
-  oar.position.set(0.55, 0.40, -1.75);
-  oar.rotation.x = 0.28;
-  oar.rotation.z = -0.22;
-  boat.add(oar);
+  // Animated stern sculling oar pivot (船尾摇橹支点)
+  const oarPivot = new THREE.Group();
+  oarPivot.position.set(0.38, 0.44, -1.75);
+  const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.045, 2.85, 6), mats.wood);
+  oar.position.set(0.15, -0.06, -0.95);
+  oar.rotation.x = 1.28;
+  oar.rotation.z = -0.18;
+  oarPivot.add(oar);
+  boat.add(oarPivot);
 
   const polePts = [
-    new THREE.Vector3(0, 0.3, 1.9),
-    new THREE.Vector3(0, 0.95, 2.12),
-    new THREE.Vector3(0, 1.32, 2.32)
+    new THREE.Vector3(0, 0.3, 1.95),
+    new THREE.Vector3(0, 0.95, 2.15),
+    new THREE.Vector3(0, 1.32, 2.35)
   ];
   const pole = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(polePts), 6, 0.026, 5, false),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(polePts), 6, 0.025, 5, false),
     mats.darkWood
   );
   boat.add(pole);
 
   const lanternData = createHangingLantern(mats, false);
-  lanternData.pivot.scale.setScalar(0.62);
-  lanternData.pivot.position.set(0, 1.32, 2.32);
+  lanternData.pivot.scale.setScalar(0.60);
+  lanternData.pivot.position.set(0, 1.32, 2.35);
   boat.add(lanternData.pivot);
 
-  return { boat, lanternData };
+  return { boat, oarPivot, lanternData };
 }
 
 /**
- * 构建完整升级版烟雨江南古镇
+ * 构建完整四层立体烟雨古镇
  */
 export function buildJianghuTown(scene) {
   const root = new THREE.Group();
@@ -395,65 +404,79 @@ export function buildJianghuTown(scene) {
   const willowLeafTex = createWillowFoliageTexture();
   const peachBlossomTex = createPeachBlossomTexture();
   const bambooLeafTex = createBambooFoliageTexture();
+  const mossTex = createWaterlineMossTexture();
+  const plantainTex = createPlantainLeafTexture();
+  const reedTex = createReedFoliageTexture();
+  const roofWeedTex = createRoofWeedTexture();
+  const footprintTex = createMuddyFootprintTexture();
   const waterNormals = createWaterNormalTexture();
 
   const streetStoneMap = stoneTex.map.clone();
   streetStoneMap.needsUpdate = true;
-  streetStoneMap.repeat.set(6, 26);
+  streetStoneMap.repeat.set(6, 30);
   const streetRoughMap = stoneTex.roughnessMap.clone();
   streetRoughMap.needsUpdate = true;
-  streetRoughMap.repeat.set(6, 26);
+  streetRoughMap.repeat.set(6, 30);
   const streetBumpMap = stoneTex.bumpMap.clone();
   streetBumpMap.needsUpdate = true;
-  streetBumpMap.repeat.set(6, 26);
+  streetBumpMap.repeat.set(6, 30);
+  const streetHeightMap = stoneTex.heightMap.clone();
+  streetHeightMap.needsUpdate = true;
+  streetHeightMap.repeat.set(6, 30);
 
   const mats = {
     roofDouble: new THREE.MeshStandardMaterial({
       map: roofTex.map,
       bumpMap: roofTex.bumpMap,
       bumpScale: 0.065,
-      roughness: 0.30,
-      metalness: 0.10,
+      roughness: 0.44,
+      metalness: 0.08,
       side: THREE.DoubleSide
     }),
     ridgeDark: new THREE.MeshStandardMaterial({
       color: 0x1a2026,
-      roughness: 0.38,
-      metalness: 0.14
+      roughness: 0.42,
+      metalness: 0.12
     }),
     plaster: new THREE.MeshStandardMaterial({
       map: plasterTex,
-      roughness: 0.78,
+      roughness: 0.82,
       metalness: 0.02
     }),
     streetStone: new THREE.MeshStandardMaterial({
       map: streetStoneMap,
       roughnessMap: streetRoughMap,
       bumpMap: streetBumpMap,
-      bumpScale: 0.028,
-      roughness: 0.36,
-      metalness: 0.12
+      bumpScale: 0.03,
+      roughness: 0.56,
+      metalness: 0.10
     }),
     bridgeStone: new THREE.MeshStandardMaterial({
       map: stoneTex.map,
       roughnessMap: stoneTex.roughnessMap,
       bumpMap: stoneTex.bumpMap,
       bumpScale: 0.03,
-      roughness: 0.42,
+      roughness: 0.54,
       metalness: 0.08
     }),
+    mossDecal: new THREE.MeshStandardMaterial({
+      map: mossTex,
+      transparent: true,
+      roughness: 0.35,
+      depthWrite: false
+    }),
     mossBank: new THREE.MeshStandardMaterial({
-      color: 0x28362e,
+      color: 0x26342c,
       roughness: 0.90
     }),
     wood: new THREE.MeshStandardMaterial({
       map: woodTex,
-      roughness: 0.56,
+      roughness: 0.58,
       metalness: 0.04
     }),
     darkWood: new THREE.MeshStandardMaterial({
       map: darkWoodTex,
-      roughness: 0.48,
+      roughness: 0.50,
       metalness: 0.06
     }),
     rafterSoffit: new THREE.MeshStandardMaterial({
@@ -482,7 +505,7 @@ export function buildJianghuTown(scene) {
       map: haloTex,
       color: 0xff9442,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.55,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     }),
@@ -509,7 +532,7 @@ export function buildJianghuTown(scene) {
       map: peachBlossomTex,
       alphaTest: 0.24,
       emissive: new THREE.Color(0x421824),
-      emissiveIntensity: 0.22,
+      emissiveIntensity: 0.20,
       roughness: 0.6,
       side: THREE.DoubleSide
     }),
@@ -519,38 +542,101 @@ export function buildJianghuTown(scene) {
       roughness: 0.62,
       side: THREE.DoubleSide
     }),
+    plantainLeaf: new THREE.MeshStandardMaterial({
+      map: plantainTex,
+      alphaTest: 0.22,
+      roughness: 0.38,
+      side: THREE.DoubleSide
+    }),
+    reedFoliage: new THREE.MeshStandardMaterial({
+      map: reedTex,
+      alphaTest: 0.22,
+      roughness: 0.75,
+      side: THREE.DoubleSide
+    }),
+    roofWeed: new THREE.MeshStandardMaterial({
+      map: roofWeedTex,
+      alphaTest: 0.25,
+      roughness: 0.7,
+      side: THREE.DoubleSide
+    }),
+    footprintDecal: new THREE.MeshStandardMaterial({
+      map: footprintTex,
+      transparent: true,
+      opacity: 0.0,
+      roughness: 0.15,
+      depthWrite: false
+    }),
     forgeEmber: new THREE.MeshStandardMaterial({
       color: 0x3a1208,
       emissive: new THREE.Color(0xff5416),
-      emissiveIntensity: 2.8,
+      emissiveIntensity: 2.6,
       roughness: 0.5
     }),
     steelBlade: new THREE.MeshStandardMaterial({
       color: 0xdce6ec,
       roughness: 0.16,
       metalness: 0.90
-    })
+    }),
+    hlodInk: createInkWashHLODMaterial()
   };
+
+  // Attach Dynamic Porosity & Puddle Shaders (青石板车辙积水、粉墙黛瓦老木不同吸水率)
+  const porosityUniforms = [
+    enhanceWithPorosityShader(mats.streetStone, {
+      porosity: 0.42,
+      hasPuddleMap: true,
+      heightMap: streetHeightMap
+    }),
+    enhanceWithPorosityShader(mats.bridgeStone, {
+      porosity: 0.38,
+      hasPuddleMap: true,
+      heightMap: stoneTex.heightMap
+    }),
+    enhanceWithPorosityShader(mats.roofDouble, { porosity: 0.36 }),
+    enhanceWithPorosityShader(mats.plaster, { porosity: 0.26 }),
+    enhanceWithPorosityShader(mats.wood, { porosity: 0.45 })
+  ];
+
+  // Attach Raindrop Impact Micro-Tremor & Wind WPO to all botanical materials
+  const wpoUniforms = [
+    enhanceWithRainFoliageWPO(mats.willowFoliage, { swayAmp: 0.18, tremorAmp: 0.030 }),
+    enhanceWithRainFoliageWPO(mats.plantainLeaf, { swayAmp: 0.09, tremorAmp: 0.045 }),
+    enhanceWithRainFoliageWPO(mats.bambooFoliage, { swayAmp: 0.14, tremorAmp: 0.025 }),
+    enhanceWithRainFoliageWPO(mats.reedFoliage, { swayAmp: 0.22, tremorAmp: 0.022 }),
+    enhanceWithRainFoliageWPO(mats.roofWeed, { swayAmp: 0.08, tremorAmp: 0.032 })
+  ];
 
   const animatedLanterns = [];
   const lanternLights = [];
   const animatedBanners = [];
-  const animatedWillows = [];
-  const animatedBamboos = [];
   const boats = [];
-  const obstacles = [];
+  const obstacles = []; // { minX, maxX, minZ, maxZ, maxY? }
+  const shelterZones = []; // { minX, maxX, minZ, maxZ, indoor?: boolean }
+  const plantainLocations = []; // Vec3 positions for spatial stereo rain-on-banana-leaf audio!
+  const eaveLines = []; // { x0, z0, x1, z1, y, groundY } for eave droplet & water-curtain emitters!
+  const waterVats = []; // { x, y, z } stone water jars under eaves
+  const gazingSpots = []; // Contemplative zero-UI rain-gazing benches ("听雨发呆点")
   const landmarks = [];
 
-  function addObstacle(cx, cz, halfW, halfD) {
+  function addObstacle(cx, cz, halfW, halfD, maxY = 2.5) {
     obstacles.push({
       minX: cx - halfW,
       maxX: cx + halfW,
       minZ: cz - halfD,
-      maxZ: cz + halfD
+      maxZ: cz + halfD,
+      maxY
     });
   }
 
-  // Strictly cap dynamic PointLights to 4 (+1 forgeLight = 5 total) so WebGL uniform budget never overflows
+  function addShelter(minX, maxX, minZ, maxZ, indoor = false) {
+    shelterZones.push({ minX, maxX, minZ, maxZ, indoor });
+  }
+
+  function addEaveLine(x0, z0, x1, z1, y, groundY = 0) {
+    eaveLines.push({ x0, z0, x1, z1, y, groundY });
+  }
+
   function registerLantern(x, y, z, parent = root, withLight = false, scale = 1) {
     const allowLight = withLight && lanternLights.length < 4;
     const l = createHangingLantern(mats, allowLight);
@@ -563,17 +649,19 @@ export function buildJianghuTown(scene) {
   }
 
   // =========================================================================
-  // 1. 预渲染平面镜像倒影烟波河 (Non-Recursive Pre-Pass Planar Mirror Canal!)
+  // 1. 实时镜像倒影与船尾 V 字波河道 (Dynamic Rising Water + Boat Kelvin Wake!)
   // =========================================================================
-  const WATER_Y = -0.35;
-  const reflectionRT = new THREE.WebGLRenderTarget(512, 512, {
+  let currentWaterY = -0.38;
+  let targetWaterY = -0.38;
+
+  const reflectionRT = new THREE.WebGLRenderTarget(256, 256, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     depthBuffer: true
   });
   const mirrorCamera = new THREE.PerspectiveCamera();
   const mirrorVP = new THREE.Matrix4();
-  const waterClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.34);
+  const waterClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.37);
 
   const waterMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -587,6 +675,10 @@ export function buildJianghuTown(scene) {
       uCamPos: { value: new THREE.Vector3() },
       uFogColor: { value: new THREE.Color(0x4c5863) },
       uFogDensity: { value: 0.0155 },
+      uRippleStrength: { value: 0.026 },
+      uBoatPos: { value: new THREE.Vector2(-3.4, 5.5) },
+      uBoatDir: { value: new THREE.Vector2(0, 1) },
+      uBoatSpeed: { value: 0.0 },
       uTime: { value: 0 }
     },
     vertexShader: `
@@ -609,6 +701,10 @@ export function buildJianghuTown(scene) {
       uniform vec3 uCamPos;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
+      uniform float uRippleStrength;
+      uniform vec2 uBoatPos;
+      uniform vec2 uBoatDir;
+      uniform float uBoatSpeed;
       uniform float uTime;
 
       varying vec3 vWorldPos;
@@ -616,13 +712,28 @@ export function buildJianghuTown(scene) {
 
       void main() {
         vec2 uv1 = vWorldPos.xz * 0.13 + vec2(uTime * 0.022, uTime * 0.036);
-        vec2 uv2 = vWorldPos.xz * 0.21 - vec2(uTime * 0.028, -uTime * 0.018);
+        vec2 uv2 = vWorldPos.xz * 0.22 - vec2(uTime * 0.028, -uTime * 0.018);
         vec3 n1 = texture2D(uNormalMap, uv1).rgb * 2.0 - 1.0;
         vec3 n2 = texture2D(uNormalMap, uv2).rgb * 2.0 - 1.0;
-        vec3 N = normalize(vec3((n1.x + n2.x) * 0.35, 1.0, (n1.y + n2.y) * 0.35));
 
+        // V-Shaped Boat Kelvin Wake (乌篷船船尾拖出的 V 字水波纹)
+        vec2 rel = vWorldPos.xz - uBoatPos;
+        float behind = -dot(rel, uBoatDir);
+        float sideDist = abs(dot(rel, vec2(-uBoatDir.y, uBoatDir.x)));
+        float wakeEnv = smoothstep(0.0, 1.2, behind) * (1.0 - smoothstep(4.0, 16.0, behind));
+        float vArm = abs(sideDist - behind * 0.36);
+        float wakeWave = sin(vArm * 9.5 - uTime * 7.5) * exp(-vArm * 1.45) * wakeEnv * clamp(uBoatSpeed * 0.42, 0.0, 1.0);
+
+        vec3 N = normalize(vec3(
+          (n1.x + n2.x) * 0.35 + wakeWave * 0.55,
+          1.0,
+          (n1.y + n2.y) * 0.35 + wakeWave * 0.55
+        ));
+
+        // Shatter & elongate lantern reflections across ripples ("被涟漪揉碎拉长的绯红与金色灯影")
         vec2 reflUV = (vReflClip.xy / max(vReflClip.w, 0.001)) * 0.5 + 0.5;
-        reflUV += N.xz * 0.024;
+        reflUV.x += N.x * uRippleStrength * 0.85;
+        reflUV.y += N.z * uRippleStrength * 1.65;
         reflUV = clamp(reflUV, 0.002, 0.998);
         vec3 reflCol = texture2D(uReflectionMap, reflUV).rgb;
 
@@ -634,6 +745,8 @@ export function buildJianghuTown(scene) {
         float spec = pow(max(dot(N, H), 0.0), 88.0) * 0.5;
 
         vec3 col = mix(uWaterColor, reflCol, fresnel) + uSunColor * spec;
+        // Subtle white foam crest along the V-wake arms
+        col += vec3(0.75, 0.84, 0.86) * max(0.0, wakeWave) * 0.24;
 
         float dist = length(uCamPos - vWorldPos);
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
@@ -646,150 +759,115 @@ export function buildJianghuTown(scene) {
     `
   });
 
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 150), waterMat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(12.2, 170), waterMat);
   water.rotation.x = -Math.PI * 0.5;
-  water.position.set(0, WATER_Y, 0);
+  water.position.set(0, currentWaterY, 0);
   root.add(water);
 
-  // Streets & Carved Canal Stone Embankments (两岸青石长街与驳岸石栏)
+  // =========================================================================
+  // 2. 两岸青石街巷、吃水线青苔驳岸、河埠头与桥下亲水暗道（第 2 层：受涨水淹没！）
+  // =========================================================================
   for (const side of [-1, 1]) {
-    const street = new THREE.Mesh(new THREE.BoxGeometry(18.5, 1.2, 96), mats.streetStone);
-    street.position.set(side * 14.4, -0.6, 0);
+    const street = new THREE.Mesh(new THREE.BoxGeometry(21.0, 1.2, 112), mats.streetStone);
+    street.position.set(side * 15.65, -0.6, 0);
     street.receiveShadow = true;
     root.add(street);
 
-    // Tiered stone embankment wall + overhanging stone coping cap
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.3, 96), mats.bridgeStone);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.3, 112), mats.bridgeStone);
     wall.position.set(side * 5.25, -0.62, 0);
     wall.castShadow = true;
     wall.receiveShadow = true;
     root.add(wall);
 
-    const coping = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 96), mats.bridgeStone);
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 112), mats.bridgeStone);
     coping.position.set(side * 5.22, 0.05, 0);
     coping.receiveShadow = true;
     root.add(coping);
 
-    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(110, 180), mats.mossBank);
+    // Waterline moss patina strip right along canal water level (吃水线墨绿湿滑青苔)
+    const mossStrip = new THREE.Mesh(new THREE.PlaneGeometry(112, 0.62), mats.mossDecal);
+    mossStrip.position.set(side * 4.96, -0.22, 0);
+    mossStrip.rotation.y = -side * Math.PI * 0.5;
+    root.add(mossStrip);
+
+    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(110, 190), mats.mossBank);
     outerGround.rotation.x = -Math.PI * 0.5;
-    outerGround.position.set(side * 72, -0.04, 0);
+    outerGround.position.set(side * 75, -0.04, 0);
     outerGround.receiveShadow = true;
     root.add(outerGround);
   }
 
-  // Stone Water Docks (东西两处古埠头青石水阶)
-  for (const d of [
-    { x: -4.85, z: 15.8, dir: 1 },
-    { x: 4.85, z: -3.6, dir: -1 }
-  ]) {
+  // Low Waterside Stone Docks (河埠头石阶 — 低层台阶在黄昏骤雨涨水时会被淹没！)
+  const dockDefs = [
+    { id: 'west_teahouse_dock', x: -4.85, z: 5.6, dir: 1 },
+    { id: 'west_south_dock', x: -4.85, z: 16.2, dir: 1 },
+    { id: 'east_market_dock', x: 4.85, z: -3.4, dir: -1 }
+  ];
+  for (const d of dockDefs) {
     for (let s = 0; s < 4; s++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 3.2), mats.bridgeStone);
-      step.position.set(d.x + d.dir * s * 0.34, -0.06 - s * 0.11, d.z);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 3.2), mats.bridgeStone);
+      step.position.set(d.x + d.dir * s * 0.36, -0.04 - s * 0.11, d.z);
       step.receiveShadow = true;
       root.add(step);
+
+      if (s >= 2) {
+        const moss = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 3.1), mats.mossDecal);
+        moss.rotation.x = -Math.PI * 0.5;
+        moss.position.set(d.x + d.dir * s * 0.36, 0.08 - s * 0.11, d.z);
+        root.add(moss);
+      }
     }
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.3, 8), mats.darkWood);
     post.position.set(d.x - d.dir * 0.75, 1.65, d.z + 1.85);
-    post.castShadow = true;
     root.add(post);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.09, 0.09), mats.darkWood);
     arm.position.set(d.x - d.dir * 0.4, 3.22, d.z + 1.85);
     root.add(arm);
-    registerLantern(d.x - d.dir * 0.05, 3.18, d.z + 1.85, root, true, 0.92);
+    registerLantern(d.x - d.dir * 0.05, 3.18, d.z + 1.85, root, d.id === 'east_market_dock', 0.9);
   }
 
-  // =========================================================================
-  // 2. 乌镇式临河烟雨长廊 (Covered Waterside Lantern Corridor on West Bank!)
-  // =========================================================================
-  const corridor = new THREE.Group();
-  corridor.position.set(-6.75, 0, 14.5);
-  root.add(corridor);
-
-  const corrLen = 19.5;
-  const corrRoof = createHipGableRoof(corrLen, 3.15, 0.92, mats, {
-    ridgeRatio: 0.82,
-    cornerLift: 0.28,
-    withRafters: true
-  });
-  corrRoof.rotation.y = Math.PI * 0.5;
-  corrRoof.position.y = 2.85;
-  corridor.add(corrRoof);
-
-  // Twin rows of dark timber posts + riverside 美人靠 bench & hanging red lanterns!
-  const bayCount = 5;
-  for (let i = 0; i <= bayCount; i++) {
-    const pz = -corrLen * 0.44 + (i / bayCount) * (corrLen * 0.88);
-    for (const px of [-1.1, 1.15]) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.9, 10), mats.darkWood);
-      col.position.set(px, 1.45, pz);
-      col.castShadow = true;
-      corridor.add(col);
-
-      // Stone column drum base (柱础石)
-      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.18, 10), mats.bridgeStone);
-      plinth.position.set(px, 0.09, pz);
-      corridor.add(plinth);
-    }
-
-    // Eave tie beam
-    const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.14, 0.14), mats.darkWood);
-    crossBeam.position.set(0.02, 2.72, pz);
-    corridor.add(crossBeam);
-
-    if (i < bayCount) {
-      const midZ = pz + (corrLen * 0.88) / bayCount * 0.5;
-      const segSpan = (corrLen * 0.88) / bayCount;
-
-      // Leave dock opening at i === 3 so people can walk down to the boat!
-      if (i !== 3) {
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, segSpan), mats.wood);
-        seat.position.set(1.08, 0.48, midZ);
-        corridor.add(seat);
-        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, segSpan), mats.darkWood);
-        backrest.position.set(1.26, 0.76, midZ);
-        backrest.rotation.z = -0.16;
-        corridor.add(backrest);
-      }
-
-      // Warm silk lantern hanging over the water along every bay!
-      registerLantern(1.38, 2.82, midZ, corridor, i % 2 === 1, 0.82);
-    }
-  }
+  // Under-Bridge Waterside Towpath Ledge (东岸桥下亲水步道：晴/微雨可穿行桥底，黄昏骤雨涨水淹没禁行！)
+  const underBridgeLedge = new THREE.Mesh(
+    new THREE.BoxGeometry(1.15, 0.35, 8.8),
+    mats.bridgeStone
+  );
+  underBridgeLedge.position.set(4.52, -0.34, 0);
+  underBridgeLedge.receiveShadow = true;
+  root.add(underBridgeLedge);
+  const ledgeMoss = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 8.6), mats.mossDecal);
+  ledgeMoss.rotation.x = -Math.PI * 0.5;
+  ledgeMoss.position.set(4.52, -0.155, 0);
+  root.add(ledgeMoss);
 
   // =========================================================================
-  // 3. 圆弧精雕单孔烟波石拱桥 (Smooth Extruded Semicircular Stone Arch Bridge)
+  // 3. 烟波单孔圆弧石拱桥 & 桥洞隐秘石龛 (Stone Arch Bridge + Hidden Under-Arch Niche!)
   // =========================================================================
   const bridgeGroup = new THREE.Group();
   root.add(bridgeGroup);
 
   const bridgeHalfSpan = 7.4;
-  const bridgeCrownY = 2.05;
+  const bridgeCrownY = 2.08;
   const bridgeWidth = 4.1;
-  const archRadius = 4.35;
+  const archRadius = 4.25;
 
   function bridgeDeckY(x) {
     const u = THREE.MathUtils.clamp(Math.abs(x) / bridgeHalfSpan, 0, 1);
     return bridgeCrownY * Math.pow(Math.cos(u * Math.PI * 0.5), 1.25);
   }
 
-  // Smooth continuous 2D profile extruded across bridgeWidth — zero jagged blocks!
   const bridgeShape = new THREE.Shape();
-  bridgeShape.moveTo(-bridgeHalfSpan, -0.35);
-  const topSamples = 36;
-  for (let i = 0; i <= topSamples; i++) {
-    const x = -bridgeHalfSpan + (i / topSamples) * (bridgeHalfSpan * 2);
+  bridgeShape.moveTo(-bridgeHalfSpan, -0.45);
+  for (let i = 0; i <= 36; i++) {
+    const x = -bridgeHalfSpan + (i / 36) * (bridgeHalfSpan * 2);
     bridgeShape.lineTo(x, bridgeDeckY(x));
   }
-  bridgeShape.lineTo(bridgeHalfSpan, -0.35);
-  bridgeShape.lineTo(archRadius, -0.35);
-  const archSamples = 28;
-  for (let i = 0; i <= archSamples; i++) {
-    const ang = (i / archSamples) * Math.PI; // 0 (+X) -> PI (-X)
-    const ax = Math.cos(ang) * archRadius;
-    const ay = -0.35 + Math.sin(ang) * (bridgeCrownY - 0.02);
-    bridgeShape.lineTo(ax, ay);
+  bridgeShape.lineTo(bridgeHalfSpan, -0.45);
+  bridgeShape.lineTo(archRadius, -0.45);
+  for (let i = 0; i <= 28; i++) {
+    const ang = (i / 28) * Math.PI;
+    bridgeShape.lineTo(Math.cos(ang) * archRadius, -0.40 + Math.sin(ang) * (bridgeCrownY - 0.02));
   }
-  bridgeShape.lineTo(-bridgeHalfSpan, -0.35);
+  bridgeShape.lineTo(-bridgeHalfSpan, -0.45);
   bridgeShape.closePath();
 
   const bridgeBodyGeom = new THREE.ExtrudeGeometry(bridgeShape, {
@@ -805,14 +883,13 @@ export function buildJianghuTown(scene) {
   bridgeBody.receiveShadow = true;
   bridgeGroup.add(bridgeBody);
 
-  // Carved stone arch ring molding (石拱券边线) & dragon keystone (桥心锁石) on both faces
   for (const sz of [-1, 1]) {
     const archRing = new THREE.Mesh(
-      new THREE.TorusGeometry(archRadius + 0.06, 0.14, 8, 32, Math.PI),
+      new THREE.TorusGeometry(archRadius + 0.06, 0.14, 8, 30, Math.PI),
       mats.bridgeStone
     );
     archRing.scale.set(1, (bridgeCrownY + 0.05) / (archRadius + 0.06), 1);
-    archRing.position.set(0, -0.35, sz * (bridgeWidth * 0.5 + 0.02));
+    archRing.position.set(0, -0.40, sz * (bridgeWidth * 0.5 + 0.02));
     bridgeGroup.add(archRing);
 
     const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.45, 0.28), mats.bridgeStone);
@@ -820,22 +897,19 @@ export function buildJianghuTown(scene) {
     bridgeGroup.add(keystone);
   }
 
-  // Shallow carved stone steps inlaid along both bridge slopes
   for (const side of [-1, 1]) {
     for (let s = 1; s <= 11; s++) {
       const sx = side * (1.2 + (s / 11) * (bridgeHalfSpan - 1.35));
-      const sy = bridgeDeckY(sx);
       const tread = new THREE.Mesh(
         new THREE.BoxGeometry(0.48, 0.09, bridgeWidth - 0.5),
         mats.bridgeStone
       );
-      tread.position.set(sx, sy + 0.02, 0);
+      tread.position.set(sx, bridgeDeckY(sx) + 0.02, 0);
       tread.receiveShadow = true;
       bridgeGroup.add(tread);
     }
   }
 
-  // Curved Continuous Stone Parapet Handrails & Openwork Balustrades (石栏板与望柱)
   for (const sz of [-1, 1]) {
     const zPos = sz * (bridgeWidth * 0.5 - 0.15);
     const railPts = [];
@@ -844,23 +918,20 @@ export function buildJianghuTown(scene) {
       railPts.push(new THREE.Vector3(rx, bridgeDeckY(rx) + 0.68, zPos));
     }
     const topRail = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 24, 0.09, 6, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 22, 0.085, 6, false),
       mats.bridgeStone
     );
-    topRail.castShadow = true;
     bridgeGroup.add(topRail);
 
-    // Balustrade panels between posts
     const postXs = [-7.1, -4.7, -2.3, 0, 2.3, 4.7, 7.1];
     for (let p = 0; p < postXs.length; p++) {
       const px = postXs[p];
       const py = bridgeDeckY(px);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 0.28), mats.bridgeStone);
       post.position.set(px, py + 0.46, zPos);
-      post.castShadow = true;
       bridgeGroup.add(post);
 
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mats.bridgeStone);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), mats.bridgeStone);
       finial.scale.set(1, 1.25, 1);
       finial.position.set(px, py + 0.98, zPos);
       bridgeGroup.add(finial);
@@ -868,233 +939,482 @@ export function buildJianghuTown(scene) {
       if (p < postXs.length - 1) {
         const nx = postXs[p + 1];
         const mx = (px + nx) * 0.5;
-        const my = bridgeDeckY(mx);
-        const slope = Math.atan2(bridgeDeckY(nx) - py, nx - px);
         const panel = new THREE.Mesh(
           new THREE.BoxGeometry(Math.abs(nx - px) - 0.24, 0.44, 0.10),
           mats.bridgeStone
         );
-        panel.position.set(mx, my + 0.34, zPos);
-        panel.rotation.z = slope;
-        panel.castShadow = true;
+        panel.position.set(mx, bridgeDeckY(mx) + 0.34, zPos);
+        panel.rotation.z = Math.atan2(bridgeDeckY(nx) - py, nx - px);
         bridgeGroup.add(panel);
       }
     }
 
-    // Ornate wooden bridge-crown lantern frame
-    const lPole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 2.55, 8), mats.darkWood);
+    const lPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 2.5, 8), mats.darkWood);
     lPole.position.set(0, bridgeCrownY + 1.25, zPos);
     bridgeGroup.add(lPole);
-    const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.65), mats.darkWood);
-    lArm.position.set(0, bridgeCrownY + 2.46, zPos - sz * 0.28);
+    const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.62), mats.darkWood);
+    lArm.position.set(0, bridgeCrownY + 2.44, zPos - sz * 0.28);
     bridgeGroup.add(lArm);
-    registerLantern(0, bridgeCrownY + 2.42, zPos - sz * 0.56, bridgeGroup, sz === 1, 0.88);
+    registerLantern(0, bridgeCrownY + 2.40, zPos - sz * 0.54, bridgeGroup, sz === 1, 0.86);
   }
+
+  // Hidden Under-Bridge Stone Niche (桥洞隐秘石龛 — 仅摇乌篷船穿桥洞时可探查！)
+  const secretNiche = new THREE.Group();
+  secretNiche.position.set(-3.95, 0.32, 0.0);
+  const nicheFrame = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.55, 0.65), mats.ridgeDark);
+  const oiledParcel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.14, 0.32),
+    new THREE.MeshStandardMaterial({
+      color: 0xc9a35e,
+      emissive: new THREE.Color(0x6e4e1e),
+      emissiveIntensity: 0.45,
+      roughness: 0.5
+    })
+  );
+  oiledParcel.position.set(0.12, -0.08, 0);
+  secretNiche.add(nicheFrame, oiledParcel);
+  bridgeGroup.add(secretNiche);
 
   landmarks.push({
     id: 'bridge',
     name: '烟波石桥',
-    subtitle: '古镇中枢 · 桥洞映月卧寒波',
-    lore: '青石单孔圆弧拱桥横跨烟波河，拱洞与水中倒影相合成璧。凭栏远眺，临河廊棚红灯与酒肆飞檐尽收眼底。',
+    subtitle: '水陆枢纽 · 桥洞藏龛映圆月',
+    lore: '百年青石单孔拱桥。桥上行客撑伞匆匆，桥下东侧贴水石阶在大雨涨水时会被淹没，而西侧桥腹石缝中似乎藏着一只油布包裹。',
     position: new THREE.Vector3(0, bridgeCrownY + 0.8, 0),
     cameraPos: new THREE.Vector3(10.2, 4.8, 11.8),
     cameraTarget: new THREE.Vector3(-1.2, 2.0, -2.0)
   });
 
   // =========================================================================
-  // 4. 听雨酒楼 (Grand 2-Story Timber-Framed Cantilevered Waterside Tavern)
+  // 4. 自家临水双层茶肆 ·「听雨茶肆」（全开放可步入室内 + 炭火泥炉 + 可开关木窗 + 二楼木梯雅间！）
   // =========================================================================
-  const tavern = new THREE.Group();
-  tavern.position.set(-12.2, 0, -10.5);
-  root.add(tavern);
-  addObstacle(-12.2, -10.5, 4.5, 5.2);
+  const teahouse = new THREE.Group();
+  // World bounds: center (-11.6, 0, -9.5), width 7.6 (x: -15.4..-7.8), depth 8.6 (z: -13.8..-5.2)
+  // Front veranda shelter extends to x: -5.3!
+  teahouse.position.set(-11.6, 0, -9.5);
+  root.add(teahouse);
 
-  // Carved stone foundation plinth + front entrance stone steps
-  const tBase = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.46, 9.8), mats.bridgeStone);
-  tBase.position.y = 0.23;
-  tBase.receiveShadow = true;
-  tavern.add(tBase);
+  // Indoor & wide front-eave veranda shelter zones!
+  addShelter(-15.3, -7.75, -13.7, -5.3, true);   // Indoor teahouse (triggers low-pass audio!)
+  addShelter(-7.75, -5.25, -14.3, -4.7, false);  // Wide front veranda eave (NPCs shelter here!)
 
-  const tSteps = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 2.6), mats.bridgeStone);
-  tSteps.position.set(4.35, 0.15, 0);
-  tavern.add(tSteps);
+  // Eave drip-lines for teahouse veranda & side roofs
+  addEaveLine(-5.35, -14.4, -5.35, -4.6, 3.45, 0.0);
+  addEaveLine(-16.2, -14.4, -5.35, -14.4, 3.45, 0.0);
 
-  // 1st Floor Huizhou plaster core + exposed timber bay pillars & tie-beams
-  const tF1 = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.25, 9.0), mats.plaster);
-  tF1.position.y = 2.08;
-  tF1.castShadow = true;
-  tF1.receiveShadow = true;
-  tavern.add(tF1);
+  // Stone foundation & warm wooden 1F interior floorboards (y = 0.24)
+  const thPlinth = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.24, 9.0), mats.bridgeStone);
+  thPlinth.position.y = 0.12;
+  thPlinth.receiveShadow = true;
+  teahouse.add(thPlinth);
 
-  // Exposed dark timber columns along veranda (+X) & corners
-  for (const cz of [-4.4, -2.2, 0, 2.2, 4.4]) {
-    if (cz === 0) continue; // wide central entrance bay
-    const verandaCol = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.35, 10), mats.darkWood);
-    verandaCol.position.set(4.75, 2.1, cz);
-    verandaCol.castShadow = true;
-    tavern.add(verandaCol);
+  const thFloor1 = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.06, 8.6), mats.wood);
+  thFloor1.position.y = 0.25;
+  thFloor1.receiveShadow = true;
+  teahouse.add(thFloor1);
 
-    const wallPilaster = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.3, 0.18), mats.darkWood);
-    wallPilaster.position.set(3.62, 2.08, cz);
-    tavern.add(wallPilaster);
-  }
-  const f1Beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 9.0), mats.darkWood);
-  f1Beam.position.set(4.75, 3.55, 0);
-  tavern.add(f1Beam);
+  // Back wall (-X: world x = -15.3) & South wall (+Z: world z = -5.3) & North wall (-Z: world z = -13.7)
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.35, 8.6), mats.plaster);
+  backWall.position.set(-3.7, 1.92, 0);
+  backWall.castShadow = true;
+  backWall.receiveShadow = true;
+  teahouse.add(backWall);
+  addObstacle(-15.3, -9.5, 0.35, 4.4, 7.0);
 
-  // Detailed 1st-floor casement windows & double carved tavern doorway
-  for (const wz of [-3.1, 3.1]) {
-    const win = createDetailedWindow(1.55, 1.55, mats, true);
-    win.position.set(3.62, 2.18, wz);
-    tavern.add(win);
-  }
-  const mainDoor = createDetailedWindow(2.1, 2.35, mats, false);
-  mainDoor.position.set(3.62, 1.65, 0);
-  tavern.add(mainDoor);
+  const northWall = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3.35, 0.28), mats.plaster);
+  northWall.position.set(0, 1.92, -4.2);
+  northWall.castShadow = true;
+  teahouse.add(northWall);
+  addObstacle(-11.6, -13.7, 3.9, 0.35, 7.0);
 
-  // 1st-floor overhanging hip-and-gable skirt roof (重檐腰檐)
-  const skirtRoof = createHipGableRoof(10.8, 10.6, 1.25, mats, {
-    ridgeRatio: 0.45,
-    cornerLift: 0.38,
-    withRafters: true
-  });
-  skirtRoof.rotation.y = Math.PI * 0.5;
-  skirtRoof.position.set(0.65, 3.58, 0);
-  tavern.add(skirtRoof);
+  // South wall leaves a 2F doorway opening on 2nd floor for the sky-bridge!
+  const southWall1F = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3.35, 0.28), mats.plaster);
+  southWall1F.position.set(0, 1.92, 4.2);
+  southWall1F.castShadow = true;
+  teahouse.add(southWall1F);
+  addObstacle(-11.6, -5.3, 3.9, 0.35, 3.55);
 
-  // 2nd Floor Pavilion + Cantilevered Over-Street / Over-Water Balcony (二楼挑台美人靠)
-  const tF2 = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.85, 7.8), mats.plaster);
-  tF2.position.set(0.0, 5.15, 0);
-  tF2.castShadow = true;
-  tavern.add(tF2);
-
-  const balconyDeck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 8.2), mats.wood);
-  balconyDeck.position.set(3.9, 3.92, 0);
-  balconyDeck.castShadow = true;
-  tavern.add(balconyDeck);
-
-  // Openwork carved wooden balcony railing (二楼雕花栏杆)
-  const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 8.2), mats.darkWood);
-  railTop.position.set(4.98, 4.78, 0);
-  tavern.add(railTop);
-  const railMid = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.38, 8.1), mats.wood);
-  railMid.position.set(4.98, 4.32, 0);
-  tavern.add(railMid);
-
-  for (const cz of [-3.9, -1.95, 0, 1.95, 3.9]) {
-    const col2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.75, 10), mats.darkWood);
-    col2.position.set(4.95, 5.28, cz);
-    col2.castShadow = true;
-    tavern.add(col2);
+  // Front river-facing wall (+X: world x = -7.8) split around a wide open central doorway (z ∈ [-1.6, +1.6])!
+  for (const sz of [-1, 1]) {
+    const frontSeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.05, 2.7), mats.plaster);
+    frontSeg.position.set(3.75, 0.78, sz * 2.95);
+    teahouse.add(frontSeg);
+    addObstacle(-7.85, -9.5 + sz * 2.95, 0.32, 1.38, 3.5);
   }
 
-  for (const wz of [-2.4, 0, 2.4]) {
-    const win2 = createDetailedWindow(1.5, 1.65, mats, wz !== 0);
-    win2.position.set(3.12, 5.2, wz);
-    tavern.add(win2);
+  // Operable Wooden Lattice Windows on front river wall (可推开/合上的木格窗，联动室内高频雨声低通隔音！)
+  const operableWindows = [];
+  for (const sz of [-1, 1]) {
+    const framePivot = new THREE.Group();
+    framePivot.position.set(3.78, 2.02, sz * 2.95);
+    const leafL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.48, 1.15), mats.windowLattice);
+    leafL.position.z = -0.58;
+    const leafR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.48, 1.15), mats.windowLattice);
+    leafR.position.z = 0.58;
+    // Pivots at outer jambs so windows swing outward when open, flush when closed!
+    const hingeL = new THREE.Group();
+    hingeL.position.set(0, 0, -1.16);
+    leafL.position.set(0, 0, 0.58);
+    hingeL.add(leafL);
+    hingeL.rotation.y = -0.95; // Initially propped open to watch the misty canal!
+
+    const hingeR = new THREE.Group();
+    hingeR.position.set(0, 0, 1.16);
+    leafR.position.set(0, 0, -0.58);
+    hingeR.add(leafR);
+    hingeR.rotation.y = 0.95;
+
+    framePivot.add(hingeL, hingeR);
+    teahouse.add(framePivot);
+    operableWindows.push({ hingeL, hingeR });
   }
 
-  // Grand Upper Hip-and-Gable Flying-Eave Roof (重檐歇山主顶)
-  const tavernMainRoof = createHipGableRoof(11.4, 10.2, 2.45, mats, {
-    ridgeRatio: 0.46,
-    cornerLift: 0.56,
-    withRafters: true
-  });
-  tavernMainRoof.rotation.y = Math.PI * 0.5;
-  tavernMainRoof.position.set(0.8, 6.48, 0);
-  tavern.add(tavernMainRoof);
+  let teahouseWindowsClosed = false;
+  let windowAnimAngle = 0.95; // 0.95 = open, 0.0 = closed
 
-  // Gold-inscribed Plaque 「听雨酒楼」
-  const tavernSign = new THREE.Mesh(
-    new THREE.BoxGeometry(0.16, 0.85, 2.85),
-    new THREE.MeshStandardMaterial({
-      map: createSignboardTexture('听雨酒楼', { seal: '佳酿' }),
-      roughness: 0.32
-    })
+  function toggleTeahouseWindows(forceState = null) {
+    teahouseWindowsClosed = forceState !== null ? forceState : !teahouseWindowsClosed;
+    return teahouseWindowsClosed;
+  }
+
+  // Veranda timber colonnade (+X = +5.9, world x = -5.7)
+  for (const cz of [-4.1, -1.8, 1.8, 4.1]) {
+    const vCol = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 3.35, 10), mats.darkWood);
+    vCol.position.set(5.8, 1.85, cz);
+    vCol.castShadow = true;
+    teahouse.add(vCol);
+  }
+
+  // 1F Interior Props: Charcoal Clay Tea Stove (炭火泥炉与紫砂壶) + Counter + Tables
+  const teaStoveWorldPos = new THREE.Vector3(-11.2, 0.95, -11.4);
+  const stoveGroup = new THREE.Group();
+  stoveGroup.position.set(0.4, 0.28, -1.9); // local to teahouse -> world (-11.2, 0.28, -11.4)
+  const clayStove = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.42, 0.62, 14),
+    new THREE.MeshStandardMaterial({ color: 0x6e4736, roughness: 0.82 })
   );
-  tavernSign.position.set(4.86, 3.45, 0);
-  tavernSign.rotation.z = 0.08; // traditional slight downward tilt for readability
-  tavern.add(tavernSign);
+  clayStove.position.y = 0.31;
+  stoveGroup.add(clayStove);
 
-  registerLantern(5.2, 3.5, -3.3, tavern, true, 1.0);
-  registerLantern(5.2, 3.5, 3.3, tavern, true, 1.0);
-  registerLantern(5.45, 6.42, -2.8, tavern, false, 0.9);
-  registerLantern(5.45, 6.42, 2.8, tavern, false, 0.9);
+  const stoveEmbers = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.24, 0.08, 12),
+    mats.forgeEmber
+  );
+  stoveEmbers.position.y = 0.60;
+  stoveGroup.add(stoveEmbers);
 
-  // Riverside outdoor wine tables, stools & Shaoxing wine jars
-  for (const tz of [-3.4, 3.5]) {
-    const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.72, 1.2), mats.wood);
-    tbl.position.set(5.9, 0.36, tz);
+  // Clay kettle on stove (提壶冲泡时可微微提起倾斜)
+  const kettleMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0x4b2e23, roughness: 0.36, metalness: 0.15 })
+  );
+  kettleMesh.scale.set(1, 0.85, 1);
+  kettleMesh.position.y = 0.76;
+  stoveGroup.add(kettleMesh);
+
+  const stoveLight = new THREE.PointLight(0xff7b2e, 2.4, 9.0, 1.7);
+  stoveLight.position.set(0, 1.1, 0);
+  stoveGroup.add(stoveLight);
+  teahouse.add(stoveGroup);
+  addObstacle(-11.2, -11.4, 0.52, 0.52, 1.5);
+
+  // Indoor & Veranda wooden tea tables where townsfolk gather during rain
+  for (const [tx, tz] of [
+    [-1.4, 1.6],  // Indoor table
+    [4.95, -2.7], // Eave shelter veranda table N
+    [4.95, 2.7]   // Eave shelter veranda table S
+  ]) {
+    const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.68, 1.15), mats.wood);
+    tbl.position.set(tx, 0.58, tz);
     tbl.castShadow = true;
-    tavern.add(tbl);
-    for (const bz of [-0.8, 0.8]) {
-      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.42, 0.28), mats.darkWood);
-      bench.position.set(5.9, 0.21, tz + bz);
-      tavern.add(bench);
+    teahouse.add(tbl);
+    for (const bz of [-0.75, 0.75]) {
+      const stool = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.38, 0.26), mats.darkWood);
+      stool.position.set(tx, 0.42, tz + bz);
+      teahouse.add(stool);
+    }
+    // Steaming celadon teacups on table
+    for (const cx of [-0.24, 0.24]) {
+      const cup = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.045, 0.08, 8),
+        new THREE.MeshStandardMaterial({ color: 0x9ec2b0, roughness: 0.22 })
+      );
+      cup.position.set(tx + cx, 0.96, tz);
+      teahouse.add(cup);
     }
   }
-  for (const [jx, jy, jz] of [
-    [4.3, 0.68, -4.3],
-    [4.85, 0.68, -4.1],
-    [4.55, 0.68, -3.65],
-    [4.58, 1.22, -4.0]
-  ]) {
-    const jar = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 10), mats.darkWood);
-    jar.scale.set(1, 1.18, 1);
-    jar.position.set(jx, jy, jz);
-    tavern.add(jar);
-    const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.09, 10), mats.cinnabar);
-    cloth.position.set(jx, jy + 0.35, jz);
-    tavern.add(cloth);
+
+  // Stone rainwater vat under teahouse front eave corner (青石接水大缸 — 承接瓦当水线溅花！)
+  const vatPos = new THREE.Vector3(-5.55, 0, -14.1);
+  const vat = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.36, 0.72, 14), mats.bridgeStone);
+  vat.position.copy(vatPos).setY(0.36);
+  vat.castShadow = true;
+  root.add(vat);
+  const vatWater = new THREE.Mesh(
+    new THREE.CircleGeometry(0.40, 12),
+    new THREE.MeshStandardMaterial({ color: 0x243b3d, roughness: 0.08, metalness: 0.4 })
+  );
+  vatWater.rotation.x = -Math.PI * 0.5;
+  vatWater.position.copy(vatPos).setY(0.70);
+  root.add(vatWater);
+  waterVats.push(new THREE.Vector3(vatPos.x, 0.71, vatPos.z));
+
+  // Walkable Interior Wooden Staircase ascending from 1F (x=-8.8, y=0.28) to 2F (x=-13.8, y=3.65) along North wall (z ∈ [-13.4, -12.1])!
+  const stairSteps = 12;
+  for (let s = 0; s < stairSteps; s++) {
+    const t = (s + 0.5) / stairSteps;
+    const sx = THREE.MathUtils.lerp(2.6, -2.2, t); // local X -> world -9.0 .. -13.8
+    const sy = THREE.MathUtils.lerp(0.28, 3.65, t);
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.10, 1.22), mats.wood);
+    tread.position.set(sx, sy, -3.35);
+    tread.castShadow = true;
+    teahouse.add(tread);
   }
 
-  // Tall Bamboo Flagpole + Waving 「酒」 Banner
-  const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 6.5, 8), mats.bamboo);
-  flagPole.position.set(6.2, 3.25, 4.8);
-  flagPole.castShadow = true;
-  tavern.add(flagPole);
-  const flagArm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6), mats.bamboo);
-  flagArm.rotation.z = Math.PI * 0.5;
-  flagArm.position.set(6.85, 6.25, 4.8);
-  tavern.add(flagArm);
+  // 2F Wooden Floor Deck (leaving stairwell opening at z < -2.7, x ∈ [-2.2, 2.7])
+  const floor2Main = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.16, 6.8), mats.wood);
+  floor2Main.position.set(1.0, 3.62, 0.85);
+  floor2Main.receiveShadow = true;
+  teahouse.add(floor2Main);
 
-  const wineBannerGeom = new THREE.BoxGeometry(1.18, 2.35, 0.025, 8, 14, 1);
-  const wineBanner = new THREE.Mesh(
-    wineBannerGeom,
+  const floor2Landing = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, 2.0), mats.wood);
+  floor2Landing.position.set(-2.5, 3.62, -3.3);
+  teahouse.add(floor2Landing);
+
+  // 1st-floor overhanging skirt roof
+  const skirtRoof = createHipGableRoof(10.6, 11.2, 1.15, mats, {
+    ridgeRatio: 0.46,
+    cornerLift: 0.36,
+    withRafters: true,
+    withWeeds: true
+  });
+  skirtRoof.rotation.y = Math.PI * 0.5;
+  skirtRoof.position.set(1.0, 3.52, 0);
+  teahouse.add(skirtRoof);
+
+  // 2F Walls (open onto riverside balcony +X and South sky-bridge doorway!)
+  const f2BackWall = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.75, 8.4), mats.plaster);
+  f2BackWall.position.set(-3.65, 5.05, 0);
+  teahouse.add(f2BackWall);
+  const f2NorthWall = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.75, 0.24), mats.plaster);
+  f2NorthWall.position.set(-0.1, 5.05, -4.15);
+  teahouse.add(f2NorthWall);
+
+  // 2F Riverside Balcony Railing (二楼临水凭栏美人靠 — 绝佳听雨发呆位！)
+  const rail2F = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 8.2), mats.darkWood);
+  rail2F.position.set(5.65, 4.12, 0.1);
+  teahouse.add(rail2F);
+  const bench2F = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 3.4), mats.wood);
+  bench2F.position.set(5.38, 4.02, 0.2);
+  teahouse.add(bench2F);
+
+  for (const cz of [-3.9, -1.3, 1.3, 3.9]) {
+    const col2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 2.75, 10), mats.darkWood);
+    col2.position.set(5.6, 5.05, cz);
+    teahouse.add(col2);
+  }
+
+  // Grand Upper Hip-and-Gable Roof
+  const thMainRoof = createHipGableRoof(11.0, 11.4, 2.35, mats, {
+    ridgeRatio: 0.46,
+    cornerLift: 0.54,
+    withRafters: true
+  });
+  thMainRoof.rotation.y = Math.PI * 0.5;
+  thMainRoof.position.set(0.95, 6.40, 0);
+  teahouse.add(thMainRoof);
+
+  // Plaque 「听雨茶肆」 & Fluttering 「茶」 Banner
+  const thSign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.82, 2.85),
     new THREE.MeshStandardMaterial({
-      map: createBannerTexture('酒', '#e5d7bc', '#1c1714'),
+      map: createSignboardTexture('听雨茶肆', { seal: '蟹眼' }),
+      roughness: 0.34
+    })
+  );
+  thSign.position.set(5.88, 3.38, 0);
+  thSign.rotation.z = 0.07;
+  teahouse.add(thSign);
+
+  registerLantern(6.05, 3.42, -3.1, teahouse, true, 0.98);
+  registerLantern(6.05, 3.42, 3.1, teahouse, false, 0.98);
+  registerLantern(5.95, 6.32, -2.6, teahouse, false, 0.88);
+  registerLantern(5.95, 6.32, 2.6, teahouse, false, 0.88);
+
+  const teaFlagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 6.4, 8), mats.bamboo);
+  teaFlagPole.position.set(6.35, 3.2, 4.75);
+  teahouse.add(teaFlagPole);
+  const teaFlagArm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.45, 6), mats.bamboo);
+  teaFlagArm.rotation.z = Math.PI * 0.5;
+  teaFlagArm.position.set(6.98, 6.15, 4.75);
+  teahouse.add(teaFlagArm);
+
+  const teaBannerGeom = new THREE.BoxGeometry(1.12, 2.25, 0.025, 8, 14, 1);
+  const teaBanner = new THREE.Mesh(
+    teaBannerGeom,
+    new THREE.MeshStandardMaterial({
+      map: createBannerTexture('茶', '#e3d8be', '#1d261e'),
       roughness: 0.76
     })
   );
-  wineBanner.position.set(6.92, 4.98, 4.8);
-  tavern.add(wineBanner);
+  teaBanner.position.set(7.05, 4.92, 4.75);
+  teahouse.add(teaBanner);
   animatedBanners.push({
-    mesh: wineBanner,
-    basePos: wineBannerGeom.attributes.position.array.slice(),
-    phase: 0.3
+    mesh: teaBanner,
+    basePos: teaBannerGeom.attributes.position.array.slice(),
+    phase: 0.4
+  });
+
+  // Register 2F Balcony Rain-Gazing Spot (无任务打扰的二楼凭栏听雨发呆点)
+  gazingSpots.push({
+    id: 'teahouse_2f_railing',
+    name: '茶肆二楼 · 凭栏听雨座',
+    prompt: '凭栏静坐听雨',
+    seatPos: new THREE.Vector3(-6.35, 3.68, -9.3),
+    lookTarget: new THREE.Vector3(1.5, 1.8, -1.5),
+    cameraPos: new THREE.Vector3(-7.35, 4.88, -9.8)
   });
 
   landmarks.push({
     id: 'tavern',
-    name: '听雨酒楼',
-    subtitle: '重檐挑台 · 江湖侠客歇脚处',
-    lore: '“一壶女儿红，半夜听雨声。”酒楼二层雕花挑台临水而设，檐角红灯倒映烟波河中，南北剑侠皆喜在此凭栏饮酒。',
-    position: new THREE.Vector3(-7.4, 3.6, -10.5),
+    name: '听雨茶肆',
+    subtitle: '自家茶馆 · 泥炉蟹眼待归人',
+    lore: '你经营的临水双层老茶肆。一层泥炉炭火正温，合上木格窗便可隔绝风雨喧嚣；沿室内木梯登临二楼雅间，既可凭栏看船过拱桥，亦可经二楼连廊踏瓦探访深巷老宅。',
+    position: new THREE.Vector3(-7.4, 3.6, -9.5),
     cameraPos: new THREE.Vector3(2.4, 5.2, -2.5),
-    cameraTarget: new THREE.Vector3(-10.2, 3.4, -10.5)
+    cameraTarget: new THREE.Vector3(-10.2, 3.2, -9.5)
   });
 
   // =========================================================================
-  // 5. 徽派建筑群通用建造器（含木构柱枋、支摘窗、马头墙、青石台基与吊脚水阁）
+  // 5. 第 4 层立体动线：二楼过街木连廊 + 低矮披檐瓦面跨越 + 邻宅老阁楼露台！
+  // =========================================================================
+  // Connects Teahouse 2F South exit (x ∈ [-13.6, -11.4], z = -5.2, y = 3.65)
+  // across the alley (z = -5.2 .. +2.0) -> onto Low Pitched Side-Eave (z = +2.0 .. +6.8, y = 3.35)
+  // -> onto Neighboring Old Courtyard 2F Attic Terrace (x ∈ [-15.2, -10.8], z = +6.8 .. +9.8, y = 3.45)!
+  const skyBridge = new THREE.Group();
+  root.add(skyBridge);
+
+  const sbDeck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 7.4), mats.wood);
+  sbDeck.position.set(-12.5, 3.60, -1.6);
+  sbDeck.castShadow = true;
+  skyBridge.add(sbDeck);
+  addShelter(-13.6, -11.4, -5.3, 2.1, false);
+
+  for (const sx of [-1.0, 1.0]) {
+    const sbRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.78, 7.4), mats.darkWood);
+    sbRail.position.set(-12.5 + sx, 4.05, -1.6);
+    skyBridge.add(sbRail);
+    for (const sz of [-4.8, -1.6, 1.6]) {
+      const sbPost = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.4, 8), mats.darkWood);
+      sbPost.position.set(-12.5 + sx, 4.8, sz);
+      skyBridge.add(sbPost);
+    }
+  }
+  const sbRoof = createHipGableRoof(7.8, 2.8, 0.82, mats, { cornerLift: 0.24, withRafters: false });
+  sbRoof.rotation.y = Math.PI * 0.5;
+  sbRoof.position.set(-12.5, 5.95, -1.6);
+  skyBridge.add(sbRoof);
+
+  // Low Pitched Tiled Side-Eave Ramp (低矮披檐瓦面轻度攀爬跨越：z = 2.0..6.8, x ∈ [-13.8, -11.2])
+  const sideEaveBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.3, 4.8), mats.plaster);
+  sideEaveBase.position.set(-13.0, 1.65, 4.4);
+  sideEaveBase.castShadow = true;
+  root.add(sideEaveBase);
+  addObstacle(-13.0, 4.4, 1.7, 2.4, 3.2);
+
+  const walkableEaveRoof = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.16, 5.0), mats.roofDouble);
+  walkableEaveRoof.position.set(-12.5, 3.42, 4.4);
+  walkableEaveRoof.rotation.z = 0.08;
+  walkableEaveRoof.receiveShadow = true;
+  root.add(walkableEaveRoof);
+
+  // =========================================================================
+  // 6. 沿河烟雨长廊（西岸主廊棚 + 东岸水市骑楼廊棚 — 天然避雨干爽动线）
+  // =========================================================================
+  const corridor = new THREE.Group();
+  corridor.position.set(-6.75, 0, 14.8);
+  root.add(corridor);
+
+  const corrLen = 21.5;
+  addShelter(-8.2, -5.3, 4.0, 25.6, false);
+  addEaveLine(-5.35, 4.2, -5.35, 25.4, 2.82, 0.0);
+
+  const corrRoof = createHipGableRoof(corrLen, 3.15, 0.92, mats, {
+    ridgeRatio: 0.84,
+    cornerLift: 0.28,
+    withRafters: true,
+    withWeeds: true
+  });
+  corrRoof.rotation.y = Math.PI * 0.5;
+  corrRoof.position.y = 2.85;
+  corridor.add(corrRoof);
+
+  // Wooden corridor floorboards slightly raised (+0.04m) for distinct dry wooden footstep audio!
+  const corrFloor = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.06, corrLen * 0.92), mats.wood);
+  corrFloor.position.y = 0.03;
+  corrFloor.receiveShadow = true;
+  corridor.add(corrFloor);
+
+  const bayCount = 6;
+  for (let i = 0; i <= bayCount; i++) {
+    const pz = -corrLen * 0.45 + (i / bayCount) * (corrLen * 0.90);
+    for (const px of [-1.1, 1.15]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.9, 10), mats.darkWood);
+      col.position.set(px, 1.45, pz);
+      col.castShadow = true;
+      corridor.add(col);
+
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.18, 10), mats.bridgeStone);
+      plinth.position.set(px, 0.09, pz);
+      corridor.add(plinth);
+    }
+    const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.14, 0.14), mats.darkWood);
+    crossBeam.position.set(0.02, 2.72, pz);
+    corridor.add(crossBeam);
+
+    if (i < bayCount) {
+      const midZ = pz + ((corrLen * 0.90) / bayCount) * 0.5;
+      const segSpan = (corrLen * 0.90) / bayCount;
+      // Leave openings at west docks (i === 0 and i === 3)
+      if (i !== 0 && i !== 3) {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, segSpan), mats.wood);
+        seat.position.set(1.08, 0.48, midZ);
+        corridor.add(seat);
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, segSpan), mats.darkWood);
+        backrest.position.set(1.26, 0.76, midZ);
+        backrest.rotation.z = -0.16;
+        corridor.add(backrest);
+      }
+      registerLantern(1.38, 2.82, midZ, corridor, i === 2, 0.80);
+    }
+  }
+
+  // Stone Weiqi Chess Table & Bamboo-Weaving Props under the dry Corridor (午后梅雨廊下下棋、做竹编)
+  const chessTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.36, 0.58, 12), mats.bridgeStone);
+  chessTbl.position.set(-7.1, 0.32, 11.8);
+  root.add(chessTbl);
+
+  // Corridor Rain-Gazing Bench Spot (廊棚美人靠听雨发呆点)
+  gazingSpots.push({
+    id: 'corridor_bench',
+    name: '沿河廊棚 · 美人靠听雨座',
+    prompt: '坐看廊外烟雨',
+    seatPos: new THREE.Vector3(-5.85, 0.06, 9.8),
+    lookTarget: new THREE.Vector3(2.2, 1.2, 4.5),
+    cameraPos: new THREE.Vector3(-6.45, 1.55, 10.2)
+  });
+
+  // =========================================================================
+  // 7. 徽派街巷建筑群 + 二楼古宅露台 + 仅水路可达的「枕水私家后院水阁」！
   // =========================================================================
   function createRichHuizhouBuilding({
-    x, z, w, d, h, rotY = 0, signText = '', seal = '江南', bannerChar = '', overWaterBay = false
+    x, z, w, d, h, rotY = 0, signText = '', seal = '江南', bannerChar = '', overWaterBay = false, has2FTerrace = false
   }) {
     const house = new THREE.Group();
     house.position.set(x, 0, z);
     house.rotation.y = rotY;
     root.add(house);
-    addObstacle(x, z, w * 0.52, d * 0.52);
+    addObstacle(x, z, w * 0.52, d * 0.52, has2FTerrace ? 3.35 : 8.0);
 
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.4, d + 0.4), mats.bridgeStone);
     plinth.position.y = 0.2;
@@ -1107,7 +1427,6 @@ export function buildJianghuTown(scene) {
     body.receiveShadow = true;
     house.add(body);
 
-    // Corner & bay timber pilasters + eave beam so facade has genuine 3D timber relief
     for (const pz of [-d * 0.48, -d * 0.18, d * 0.18, d * 0.48]) {
       const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.18, h, 0.18), mats.darkWood);
       pilaster.position.set(w * 0.5 + 0.02, h * 0.5 + 0.35, pz);
@@ -1117,16 +1436,32 @@ export function buildJianghuTown(scene) {
     topBeam.position.set(w * 0.5 + 0.04, h + 0.25, 0);
     house.add(topBeam);
 
-    const roof = createHipGableRoof(d + 1.5, w + 1.8, 1.75, mats, {
-      ridgeRatio: 0.54,
-      cornerLift: 0.38,
-      withRafters: true
-    });
-    roof.rotation.y = Math.PI * 0.5;
-    roof.position.y = h + 0.28;
-    house.add(roof);
+    if (has2FTerrace) {
+      // Walkable 2nd-floor attic terrace accessible via the sky-bridge & pitched eave!
+      const terraceDeck = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.18, d * 0.55), mats.wood);
+      terraceDeck.position.set(0.2, 3.45, -d * 0.22);
+      house.add(terraceDeck);
+      const backAtticRoof = createHipGableRoof(d * 0.56, w + 1.4, 1.45, mats, { withWeeds: true });
+      backAtticRoof.rotation.y = Math.PI * 0.5;
+      backAtticRoof.position.set(0, 3.55, d * 0.25);
+      house.add(backAtticRoof);
 
-    // Stepped Huizhou horse-head fire walls (马头墙)
+      // Mysterious weathered cedar chest on 2F terrace (二楼老宅阁楼秘匣)
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.48, 0.52), mats.darkWood);
+      chest.position.set(0.8, 3.75, -d * 0.22);
+      house.add(chest);
+    } else {
+      const roof = createHipGableRoof(d + 1.5, w + 1.8, 1.75, mats, {
+        ridgeRatio: 0.54,
+        cornerLift: 0.38,
+        withRafters: true,
+        withWeeds: true
+      });
+      roof.rotation.y = Math.PI * 0.5;
+      roof.position.y = h + 0.28;
+      house.add(roof);
+    }
+
     for (const sz of [-1, 1]) {
       const hhw = createHorseHeadWall(w * 0.96, h + 0.65, 3, mats);
       hhw.rotation.y = Math.PI * 0.5;
@@ -1134,7 +1469,6 @@ export function buildJianghuTown(scene) {
       house.add(hhw);
     }
 
-    // Detailed casement windows & carved wooden doorway
     for (const wz of [-d * 0.31, d * 0.31]) {
       const win = createDetailedWindow(1.35, 1.38, mats, true);
       win.position.set(w * 0.5 + 0.04, h * 0.56 + 0.35, wz);
@@ -1144,7 +1478,6 @@ export function buildJianghuTown(scene) {
     door.position.set(w * 0.5 + 0.03, 1.45, 0);
     house.add(door);
 
-    // Optional cantilevered wooden water-pavilion bay (枕河水阁)
     if (overWaterBay) {
       const bay = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, d * 0.58), mats.wood);
       bay.position.set(w * 0.5 + 0.85, 2.35, 0);
@@ -1157,11 +1490,6 @@ export function buildJianghuTown(scene) {
       bayRoof.rotation.y = Math.PI * 0.5;
       bayRoof.position.set(w * 0.5 + 0.9, 3.42, 0);
       house.add(bayRoof);
-      for (const sz of [-d * 0.24, d * 0.24]) {
-        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.1, 8), mats.darkWood);
-        pile.position.set(w * 0.5 + 1.55, 0.3, sz);
-        house.add(pile);
-      }
     }
 
     if (signText) {
@@ -1177,8 +1505,8 @@ export function buildJianghuTown(scene) {
       house.add(sign);
     }
 
-    registerLantern(w * 0.5 + 0.68, h + 0.15, -1.75, house, false, 0.85);
-    registerLantern(w * 0.5 + 0.68, h + 0.15, 1.75, house, true, 0.85);
+    registerLantern(w * 0.5 + 0.68, h + 0.15, -1.75, house, false, 0.84);
+    registerLantern(w * 0.5 + 0.68, h + 0.15, 1.75, house, false, 0.84);
 
     if (bannerChar) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 5.0, 6), mats.bamboo);
@@ -1204,70 +1532,35 @@ export function buildJianghuTown(scene) {
     return house;
   }
 
-  // 欧阳铁剑铺 (Swordsmith Forge on West Bank)
+  // West Bank Old Ancestral Courtyard + Swordsmith Forge (with 2F terrace reachable via sky-bridge!)
   const smithy = createRichHuizhouBuilding({
     x: -14.2,
-    z: 10.5,
+    z: 10.6,
     w: 6.4,
-    d: 7.4,
-    h: 3.55,
+    d: 7.6,
+    h: 3.15,
     rotY: 0,
-    signText: '欧阳铁剑铺',
-    seal: '神兵',
-    bannerChar: '剑'
+    signText: '欧阳铁匠铺',
+    seal: '百炼',
+    bannerChar: '铁',
+    has2FTerrace: true
   });
 
-  // Open timber smithy porch + glowing brick forge + anvil + sword rack
-  const porchRoof = createHipGableRoof(5.8, 3.2, 0.68, mats, { cornerLift: 0.2, withRafters: true });
+  const porchRoof = createHipGableRoof(5.6, 3.0, 0.65, mats, { cornerLift: 0.2, withRafters: true });
   porchRoof.rotation.y = Math.PI * 0.5;
-  porchRoof.position.set(4.45, 2.85, 0);
+  porchRoof.position.set(4.35, 2.82, 0);
   smithy.add(porchRoof);
-  for (const pz of [-2.35, 2.35]) {
-    const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.85, 8), mats.darkWood);
-    pCol.position.set(5.45, 1.42, pz);
-    pCol.castShadow = true;
-    smithy.add(pCol);
-  }
-  const furnace = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 1.45), mats.bridgeStone);
-  furnace.position.set(4.2, 0.58, -1.4);
-  furnace.castShadow = true;
+  const furnace = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.1, 1.4), mats.bridgeStone);
+  furnace.position.set(4.1, 0.55, -1.35);
   smithy.add(furnace);
-  const embers = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.22, 12), mats.forgeEmber);
-  embers.position.set(4.2, 1.2, -1.4);
+  const embers = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.2, 10), mats.forgeEmber);
+  embers.position.set(4.1, 1.15, -1.35);
   smithy.add(embers);
-  const forgeLight = new THREE.PointLight(0xff5218, 4.2, 11.0, 1.7);
-  forgeLight.position.set(4.4, 1.75, -1.4);
+  const forgeLight = new THREE.PointLight(0xff5418, 3.6, 10.5, 1.7);
+  forgeLight.position.set(4.3, 1.7, -1.35);
   smithy.add(forgeLight);
 
-  const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.88), mats.ridgeDark);
-  anvil.position.set(4.95, 0.31, 0.15);
-  smithy.add(anvil);
-
-  const rack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.35, 1.6), mats.darkWood);
-  rack.position.set(4.6, 0.68, 1.75);
-  smithy.add(rack);
-  for (let s = -0.48; s <= 0.48; s += 0.32) {
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.28, 0.10), mats.steelBlade);
-    blade.position.set(4.75, 0.96, 1.75 + s);
-    blade.rotation.z = -0.15;
-    smithy.add(blade);
-    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.26, 0.24), mats.bronze);
-    hilt.position.set(4.84, 1.56, 1.75 + s);
-    hilt.rotation.z = -0.15;
-    smithy.add(hilt);
-  }
-
-  landmarks.push({
-    id: 'smithy',
-    name: '欧阳铁剑铺',
-    subtitle: '炉火映雨 · 铸尽天下寒铁刃',
-    lore: '炉中炭火昼夜不熄，红光透过烟雨廊棚映在湿滑的青石板上。铺前剑架陈列着数柄寒光凛冽的青锋长剑。',
-    position: new THREE.Vector3(-9.5, 1.8, 10.5),
-    cameraPos: new THREE.Vector3(-2.5, 3.6, 15.6),
-    cameraTarget: new THREE.Vector3(-11.2, 1.8, 10.5)
-  });
-
-  // East & West Bank Courtyard Houses + Over-Water Stilted Bay (枕河水阁)
+  // East Bank Market Corridor & Apothecary + Deep-Alley Academy
   createRichHuizhouBuilding({
     x: 13.6,
     z: 6.5,
@@ -1279,15 +1572,17 @@ export function buildJianghuTown(scene) {
     seal: '杏林',
     bannerChar: '药'
   });
+  addShelter(7.6, 10.6, 2.8, 10.2, false);
+  addEaveLine(9.8, 2.8, 9.8, 10.2, 3.4, 0.0);
 
   createRichHuizhouBuilding({
-    x: 10.6,
-    z: -22.5,
+    x: 11.4,
+    z: -21.5,
     w: 6.4,
     d: 8.0,
     h: 3.8,
     rotY: Math.PI,
-    signText: '临江书院',
+    signText: '深巷书院',
     seal: '翰墨',
     overWaterBay: true
   });
@@ -1299,269 +1594,266 @@ export function buildJianghuTown(scene) {
     d: 7.4,
     h: 3.75,
     rotY: 0,
-    signText: '云水客栈',
-    seal: '迎客',
-    bannerChar: '客',
+    signText: '听风酒肆',
+    seal: '佳酿',
+    bannerChar: '酒',
     overWaterBay: true
   });
 
-  createRichHuizhouBuilding({
-    x: -14.2,
-    z: 22.8,
-    w: 6.0,
-    d: 6.8,
-    h: 3.5,
-    rotY: 0
-  });
+  createRichHuizhouBuilding({ x: -14.2, z: 22.8, w: 6.0, d: 6.8, h: 3.5, rotY: 0 });
+  createRichHuizhouBuilding({ x: -22.6, z: -1.2, w: 6.4, d: 7.8, h: 4.3, rotY: 0 });
+  createRichHuizhouBuilding({ x: -22.8, z: -15.0, w: 6.2, d: 7.2, h: 4.1, rotY: 0 });
 
-  // Second-row background Huizhou rooftops framing the misty west alley skyline
-  createRichHuizhouBuilding({
-    x: -22.6,
-    z: -1.2,
-    w: 6.4,
-    d: 7.8,
-    h: 4.3,
-    rotY: 0
-  });
+  // Water-Only Secluded Backyard Water-Pavilion (枕水私家后院水阁 — 院墙封锁陆路，唯有摇船水路可抵！)
+  const secretCourtyard = new THREE.Group();
+  secretCourtyard.position.set(7.4, 0, -32.0);
+  root.add(secretCourtyard);
+  // High whitewashed enclosing walls blocking land entry on East/North/South
+  const wallS = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.1, 0.28), mats.plaster);
+  wallS.position.set(0.4, 1.55, 3.6);
+  const wallN = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.1, 0.28), mats.plaster);
+  wallN.position.set(0.4, 1.55, -3.6);
+  const wallE = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.1, 7.2), mats.plaster);
+  wallE.position.set(3.2, 1.55, 0);
+  secretCourtyard.add(wallS, wallN, wallE);
+  addObstacle(7.8, -32.0, 2.9, 3.7, 4.0);
 
-  createRichHuizhouBuilding({
-    x: -22.8,
-    z: -15.0,
-    w: 6.2,
-    d: 7.2,
-    h: 4.1,
-    rotY: 0
-  });
+  const waterDeck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.22, 5.2), mats.wood);
+  waterDeck.position.set(-1.4, 0.18, 0);
+  secretCourtyard.add(waterDeck);
+  const secretPavRoof = createPavilionRoof(3.4, 1.95, 4, mats);
+  secretPavRoof.position.set(-1.2, 3.45, 0);
+  secretCourtyard.add(secretPavRoof);
+  for (const [px, pz] of [[-2.9, -2.0], [-2.9, 2.0], [0.4, -2.0], [0.4, 2.0]]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.1, 8), mats.darkWood);
+    p.position.set(px, 1.55, pz);
+    secretCourtyard.add(p);
+  }
+  registerLantern(-3.0, 2.85, 0, secretCourtyard, false, 0.82);
 
   // =========================================================================
-  // 6. 东岸临水：烟波茶寮 (Hexagonal Stilted Waterside Tea Pavilion & Lotus)
+  // 8. 烟波水榭茶亭 + 斑驳临水旧戏台 (Weathered Waterside Opera Stage!) + 郊外芦苇古渡口
   // =========================================================================
   const teaPavilion = new THREE.Group();
   teaPavilion.position.set(7.1, 0, -11.5);
   root.add(teaPavilion);
   addObstacle(7.1, -11.5, 2.6, 2.6);
+  addShelter(4.5, 9.7, -14.1, -8.9, false);
 
   const teaDeck = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.32, 6), mats.wood);
   teaDeck.position.y = 0.24;
-  teaDeck.receiveShadow = true;
-  teaDeck.castShadow = true;
   teaPavilion.add(teaDeck);
-
   for (let i = 0; i < 6; i++) {
     const ang = (i / 6) * Math.PI * 2 + Math.PI / 6;
     const px = Math.cos(ang) * 2.88;
     const pz = Math.sin(ang) * 2.88;
-
-    const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.5, 8), mats.darkWood);
-    piling.position.set(px, -0.65, pz);
-    teaPavilion.add(piling);
-
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 3.05, 10), mats.darkWood);
-    pillar.position.set(px, 1.88, pz);
-    pillar.castShadow = true;
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 3.6, 8), mats.darkWood);
+    pillar.position.set(px, 1.45, pz);
     teaPavilion.add(pillar);
-
-    if (i !== 0 && i !== 5) {
-      const nextAng = ((i + 1) / 6) * Math.PI * 2 + Math.PI / 6;
-      const mx = (px + Math.cos(nextAng) * 2.88) * 0.5;
-      const mz = (pz + Math.sin(nextAng) * 2.88) * 0.5;
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.58, 0.14), mats.darkWood);
-      rail.position.set(mx, 0.68, mz);
-      rail.lookAt(0, 0.68, 0);
-      teaPavilion.add(rail);
-
-      // Upper carved hanging frieze (挂落花罩) under pavilion eaves!
-      const frieze = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.34, 0.08), mats.darkWood);
-      frieze.position.set(mx, 3.18, mz);
-      frieze.lookAt(0, 3.18, 0);
-      teaPavilion.add(frieze);
-    }
   }
-
   const pavRoof = createPavilionRoof(4.45, 2.4, 6, mats);
   pavRoof.position.y = 4.22;
   teaPavilion.add(pavRoof);
-
   const teaSign = new THREE.Mesh(
     new THREE.BoxGeometry(0.14, 0.58, 2.1),
-    new THREE.MeshStandardMaterial({
-      map: createSignboardTexture('烟波茶寮', { seal: '清茗' }),
-      roughness: 0.36
-    })
+    new THREE.MeshStandardMaterial({ map: createSignboardTexture('烟波水榭', { seal: '听琴' }), roughness: 0.36 })
   );
   teaSign.position.set(-2.52, 3.1, 0);
   teaPavilion.add(teaSign);
-
   registerLantern(-2.9, 3.18, -1.5, teaPavilion, true, 0.85);
-  registerLantern(-2.9, 3.18, 1.5, teaPavilion, false, 0.85);
-
-  const stoneTable = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.72, 0.72, 12), mats.bridgeStone);
+  const stoneTable = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.7, 0.72, 12), mats.bridgeStone);
   stoneTable.position.y = 0.76;
   teaPavilion.add(stoneTable);
 
-  const guqin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 1.24), mats.darkWood);
-  guqin.position.set(-0.18, 1.15, 0);
-  teaPavilion.add(guqin);
-  const teapot = new THREE.Mesh(
-    new THREE.SphereGeometry(0.13, 10, 8),
-    new THREE.MeshStandardMaterial({ color: 0x94bba8, roughness: 0.22 })
-  );
-  teapot.position.set(0.34, 1.2, 0.2);
-  teaPavilion.add(teapot);
-
-  // Floating Lotus Pads & Blooming Pink Water Lilies
-  const lotusMat = new THREE.MeshStandardMaterial({ color: 0x2c5738, roughness: 0.6, side: THREE.DoubleSide });
-  const petalMat = new THREE.MeshStandardMaterial({
-    color: 0xf2a7ba,
-    emissive: new THREE.Color(0x5c1d2e),
-    emissiveIntensity: 0.35,
-    roughness: 0.45
-  });
-  for (let i = 0; i < 22; i++) {
-    const lx = 2.2 + (Math.sin(i * 7.3) * 0.5 + 0.5) * 2.6;
-    const lz = -17.0 + i * 0.56 + Math.cos(i * 3.1) * 0.35;
-    const r = 0.24 + (i % 4) * 0.08;
-    const leaf = new THREE.Mesh(new THREE.CircleGeometry(r, 12, 0, Math.PI * 1.88), lotusMat);
-    leaf.rotation.x = -Math.PI * 0.5;
-    leaf.rotation.z = i * 1.1;
-    leaf.position.set(lx, -0.32, lz);
-    root.add(leaf);
-
-    if (i % 3 === 1) {
-      const flower = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.22, 7), petalMat);
-      flower.rotation.x = Math.PI;
-      flower.position.set(lx + 0.04, -0.21, lz);
-      root.add(flower);
-    }
-  }
-
   landmarks.push({
     id: 'teahouse',
-    name: '烟波茶寮',
-    subtitle: '六角水榭 · 荷风琴韵煮新茶',
-    lore: '六角攒尖水榭半悬河面，檐下雕花挂落玲珑剔透，脚下碧荷映着红灯水影。雨天常有青衫琴客在此抚琴烹茶。',
+    name: '烟波水榭',
+    subtitle: '六角飞檐 · 荷风残雨听清音',
+    lore: '半悬河面的六角水榭，四周睡莲浮萍随波轻晃，雨滴敲打荷叶如珠落玉盘。',
     position: new THREE.Vector3(7.1, 2.0, -11.5),
     cameraPos: new THREE.Vector3(-0.4, 3.6, -5.0),
     cameraTarget: new THREE.Vector3(7.1, 1.9, -11.5)
   });
 
-  // =========================================================================
-  // 7. 翠竹剑坪 & 青云古牌坊
-  // =========================================================================
-  const swordCourt = new THREE.Group();
-  swordCourt.position.set(13.8, 0, 20.5);
-  root.add(swordCourt);
+  // Weathered Waterside Opera Stage (斑驳临水旧戏台 — East Bank South x = 9.0, z = 25.5!)
+  const operaStage = new THREE.Group();
+  operaStage.position.set(9.0, 0, 25.5);
+  root.add(operaStage);
+  addObstacle(9.0, 25.5, 3.6, 3.6, 1.1);
+  addShelter(5.6, 12.4, 22.1, 28.9, false);
+  addEaveLine(5.6, 22.0, 5.6, 29.0, 4.35, 0.0);
 
-  const courtDisc = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.0, 0.22, 32), mats.bridgeStone);
-  courtDisc.position.y = 0.11;
-  courtDisc.receiveShadow = true;
-  swordCourt.add(courtDisc);
+  const stageBase = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.05, 6.6), mats.bridgeStone);
+  stageBase.position.y = 0.52;
+  stageBase.receiveShadow = true;
+  operaStage.add(stageBase);
 
-  const innerRing = new THREE.Mesh(new THREE.RingGeometry(3.15, 3.38, 32), mats.ridgeDark);
-  innerRing.rotation.x = -Math.PI * 0.5;
-  innerRing.position.y = 0.23;
-  swordCourt.add(innerRing);
+  const stageDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.14, 6.8), mats.wood);
+  stageDeck.position.y = 1.10;
+  operaStage.add(stageDeck);
 
-  for (const ang of [0.5, 2.6, 3.8, 5.6]) {
-    const sx = Math.cos(ang) * 4.4;
-    const sz = Math.sin(ang) * 4.4;
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.25, 0.4), mats.bridgeStone);
-    ped.position.set(sx, 0.62, sz);
-    ped.castShadow = true;
-    swordCourt.add(ped);
-    const lanternBox = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.46, 0.44), mats.windowLattice);
-    lanternBox.position.set(sx, 1.48, sz);
-    swordCourt.add(lanternBox);
-    const cap = createPavilionRoof(0.56, 0.42, 4, mats);
-    cap.position.set(sx, 1.9, sz);
-    swordCourt.add(cap);
+  // Weathered faded-cinnabar corner pillars & painted wooden acoustic screen
+  const fadedRedMat = new THREE.MeshStandardMaterial({ color: 0x6b2823, roughness: 0.72 });
+  for (const [px, pz] of [[-2.9, -2.9], [-2.9, 2.9], [2.9, -2.9], [2.9, 2.9]]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.35, 10), fadedRedMat);
+    col.position.set(px, 2.82, pz);
+    col.castShadow = true;
+    operaStage.add(col);
   }
+  const backdrop = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.85, 5.2), mats.plaster);
+  backdrop.position.set(2.4, 2.6, 0);
+  operaStage.add(backdrop);
 
-  landmarks.push({
-    id: 'bamboo_court',
-    name: '翠竹剑坪',
-    subtitle: '竹影婆娑 · 听风辨位试剑处',
-    lore: '幽篁深处的青石剑坪，石灯幽微，雨打修竹沙沙作响。江湖剑客常于此处闭目听雨练剑，借落叶与水滴磨砺剑意。',
-    position: new THREE.Vector3(13.8, 1.4, 20.5),
-    cameraPos: new THREE.Vector3(6.8, 4.2, 14.8),
-    cameraTarget: new THREE.Vector3(13.8, 1.5, 20.5)
-  });
-
-  // Grand Stone Memorial Archway (青云古牌坊)
-  const paifang = new THREE.Group();
-  paifang.position.set(-9.5, 0, 29.0);
-  root.add(paifang);
-
-  for (const px of [-3.3, -1.35, 1.35, 3.3]) {
-    const isInner = Math.abs(px) < 2;
-    const ph = isInner ? 5.6 : 4.5;
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.36, ph, 0.36), mats.bridgeStone);
-    pillar.position.set(px, ph * 0.5, 0);
-    pillar.castShadow = true;
-    paifang.add(pillar);
-    const drum = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.65, 0.88), mats.bridgeStone);
-    drum.position.set(px, 0.32, 0);
-    paifang.add(drum);
-    addObstacle(-9.5 + px, 29.0, 0.4, 0.5);
-  }
-  const beam1 = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.34, 0.42), mats.bridgeStone);
-  beam1.position.y = 3.85;
-  paifang.add(beam1);
-  const beam2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.36, 0.44), mats.bridgeStone);
-  beam2.position.y = 5.1;
-  paifang.add(beam2);
-  const paifangSign = new THREE.Mesh(
-    new THREE.BoxGeometry(2.35, 0.8, 0.48),
+  const operaSign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.72, 2.5),
     new THREE.MeshStandardMaterial({
-      map: createSignboardTexture('烟雨古镇', { bg: '#252b2e', border: '#9ba8ad', ink: '#eff2ec', seal: '江南' }),
-      roughness: 0.48
+      map: createSignboardTexture('烟波古戏台', { seal: '梨园' }),
+      roughness: 0.42
     })
   );
-  paifangSign.position.y = 4.48;
-  paifang.add(paifangSign);
+  operaSign.position.set(-2.95, 4.15, 0);
+  operaStage.add(operaSign);
 
-  const pfMainRoof = createHipGableRoof(4.2, 1.95, 0.95, mats, { cornerLift: 0.34, withRafters: false });
-  pfMainRoof.position.y = 5.38;
-  paifang.add(pfMainRoof);
-  for (const sx of [-2.4, 2.4]) {
-    const pfSideRoof = createHipGableRoof(2.55, 1.65, 0.72, mats, { cornerLift: 0.26, withRafters: false });
-    pfSideRoof.position.set(sx, 4.32, 0);
-    paifang.add(pfSideRoof);
+  const stageRoof = createHipGableRoof(7.9, 8.0, 2.05, mats, {
+    ridgeRatio: 0.42,
+    cornerLift: 0.58,
+    withRafters: true,
+    withWeeds: true
+  });
+  stageRoof.rotation.y = Math.PI * 0.5;
+  stageRoof.position.y = 4.42;
+  operaStage.add(stageRoof);
+  registerLantern(-3.2, 4.35, -2.6, operaStage, false, 0.9);
+  registerLantern(-3.2, 4.35, 2.6, operaStage, false, 0.9);
+
+  landmarks.push({
+    id: 'opera_stage',
+    name: '斑驳旧戏台',
+    subtitle: '水畔梨园 · 雨歇琵琶半曲残',
+    lore: '临水而筑的百年古戏台，朱漆立柱已斑驳脱色。镇上老人常说，每逢夜雨初霁、薄雾升腾之时，戏台方向便会传来若有若无的评弹琵琶声。',
+    position: new THREE.Vector3(9.0, 2.4, 25.5),
+    cameraPos: new THREE.Vector3(0.5, 4.0, 20.2),
+    cameraTarget: new THREE.Vector3(9.0, 2.4, 25.5)
+  });
+
+  // Night Lantern Market Stall (夜市花灯摊 — 在「夜雨初霁」时亮起十余盏莲花花灯！)
+  const nightMarketStall = new THREE.Group();
+  nightMarketStall.position.set(6.8, 0, 14.5);
+  root.add(nightMarketStall);
+  const stallTable = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.78, 2.8), mats.wood);
+  stallTable.position.y = 0.39;
+  nightMarketStall.add(stallTable);
+  const stallFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.2, 2.8), mats.bamboo);
+  stallFrame.position.set(-0.6, 1.1, 0);
+  nightMarketStall.add(stallFrame);
+  for (let lz = -1.0; lz <= 1.0; lz += 0.66) {
+    registerLantern(-0.45, 2.15, lz, nightMarketStall, false, 0.58);
+  }
+  nightMarketStall.visible = false;
+
+  // Post-Rain Muddy Footprint Trail (夜雨初霁泥地清晰脚印追踪线索：从古渡口一路引向旧戏台！)
+  const footprintTrailGroup = new THREE.Group();
+  root.add(footprintTrailGroup);
+  const footprintSteps = [
+    [5.6, 16.5, 0.2],
+    [6.1, 18.0, 0.25],
+    [6.6, 19.6, 0.18],
+    [7.1, 21.2, 0.22],
+    [7.6, 22.6, 0.30]
+  ];
+  for (const [fx, fz, frot] of footprintSteps) {
+    const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), mats.footprintDecal);
+    fp.rotation.x = -Math.PI * 0.5;
+    fp.rotation.z = frot;
+    fp.position.set(fx, 0.025, fz);
+    footprintTrailGroup.add(fp);
   }
 
   // =========================================================================
-  // 8. 乌篷船队 (Gliding Canal Boat + Moored Dock Boats)
+  // 9. 郊外芦苇古渡口 + 浮萍落花交互层 + 乌篷船队
   // =========================================================================
-  const glidingBoat = createWupengBoat(mats, true);
-  glidingBoat.boat.position.set(-1.05, -0.35, -24);
-  root.add(glidingBoat.boat);
-  if (glidingBoat.lanternData.light) lanternLights.push(glidingBoat.lanternData.light);
-  boats.push({ group: glidingBoat.boat, mode: 'glide', x: -1.05, z: -24, speed: 1.55, phase: 0 });
+  // Reed beds swaying along the outer southern canal banks (芦苇渡口 z = 31..46)
+  function createReedBed(cx, cz, count) {
+    for (let i = 0; i < count; i++) {
+      const rx = cx + (Math.sin(i * 4.7) * 0.5) * 2.4;
+      const rz = cz + i * 0.95;
+      for (const rotY of [0.2, 1.25]) {
+        const card = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.35), mats.reedFoliage);
+        card.position.set(rx, 0.65, rz);
+        card.rotation.y = rotY + i * 0.4;
+        root.add(card);
+      }
+    }
+  }
+  createReedBed(-4.5, 31.0, 14);
+  createReedBed(4.5, 32.0, 14);
+  createReedBed(-4.5, -39.0, 10);
 
-  const moored1 = createWupengBoat(mats, false);
-  moored1.boat.position.set(-3.35, -0.35, 15.8);
-  moored1.boat.rotation.y = 0.12;
-  root.add(moored1.boat);
-  boats.push({ group: moored1.boat, mode: 'moored', x: -3.35, z: 15.8, phase: 1.4 });
-
-  const moored2 = createWupengBoat(mats, false);
-  moored2.boat.position.set(3.25, -0.35, -3.5);
-  moored2.boat.rotation.y = Math.PI - 0.16;
-  root.add(moored2.boat);
-  boats.push({ group: moored2.boat, mode: 'moored', x: 3.25, z: -3.5, phase: 2.9 });
+  // Wooden Reed Ferry Jetty
+  const reedJetty = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 3.6), mats.wood);
+  reedJetty.position.set(-4.3, 0.06, 31.5);
+  root.add(reedJetty);
 
   landmarks.push({
     id: 'dock',
-    name: '古渡乌篷',
-    subtitle: '廊棚灯影 · 烟波一棹入江湖',
-    lore: '乌篷小舟沿烟雨长廊缓缓穿桥而过，船头红灯与岸上宫灯在波心交相辉映。欲往太湖或姑苏的江湖客，多在此渡口夜航。',
-    position: new THREE.Vector3(-3.35, 0.6, 15.8),
-    cameraPos: new THREE.Vector3(3.6, 2.8, 22.2),
-    cameraTarget: new THREE.Vector3(-3.2, 1.1, 13.0)
+    name: '芦苇古渡',
+    subtitle: '野渡无人 · 芦花浅水系孤舟',
+    lore: '古镇南端接连太湖水网的芦苇渡口。清晨雾锁河面时有早市渔船在此靠岸售卖河鲜莲心；雨歇入夜后蛙声一片。',
+    position: new THREE.Vector3(-4.2, 0.6, 31.5),
+    cameraPos: new THREE.Vector3(3.2, 3.0, 37.5),
+    cameraTarget: new THREE.Vector3(-3.5, 0.9, 29.0)
   });
 
+  // Floating Duckweed & Fallen Petals on the Canal (船头划过时实时物理推开！)
+  const FLOATER_COUNT = 52;
+  const floaters = [];
+  const lotusMat = new THREE.MeshStandardMaterial({ color: 0x2c5738, roughness: 0.58, side: THREE.DoubleSide });
+  const petalFloatMat = new THREE.MeshStandardMaterial({
+    color: 0xf2a7ba,
+    emissive: new THREE.Color(0x4a1624),
+    emissiveIntensity: 0.25,
+    roughness: 0.45,
+    side: THREE.DoubleSide
+  });
+
+  for (let i = 0; i < FLOATER_COUNT; i++) {
+    const isLotus = i % 3 !== 0;
+    const r = isLotus ? 0.16 + (i % 4) * 0.07 : 0.08;
+    const mesh = new THREE.Mesh(
+      new THREE.CircleGeometry(r, isLotus ? 10 : 6, 0, isLotus ? Math.PI * 1.86 : Math.PI * 2),
+      isLotus ? lotusMat : petalFloatMat
+    );
+    mesh.rotation.x = -Math.PI * 0.5;
+    mesh.rotation.z = i * 1.3;
+    const homeX = (Math.sin(i * 7.13) * 0.5) * 7.8;
+    const homeZ = -28 + (i / FLOATER_COUNT) * 62;
+    mesh.position.set(homeX, currentWaterY + 0.025, homeZ);
+    root.add(mesh);
+    floaters.push({
+      mesh,
+      homeX,
+      homeZ,
+      x: homeX,
+      z: homeZ,
+      vx: 0,
+      vz: 0
+    });
+  }
+
+  // NPC Background Boats + Early-Morning Market Fishing Boat
+  const ambientBoat = createWupengBoat(mats);
+  ambientBoat.boat.position.set(1.35, currentWaterY, -26);
+  root.add(ambientBoat.boat);
+  boats.push({ group: ambientBoat.boat, oarPivot: ambientBoat.oarPivot, mode: 'glide', x: 1.35, z: -26, speed: 1.35, phase: 0 });
+
+  const morningFishBoat = createWupengBoat(mats, { hasCanopy: false, scale: 0.92 });
+  morningFishBoat.boat.position.set(3.45, currentWaterY, -3.4);
+  morningFishBoat.boat.rotation.y = Math.PI - 0.12;
+  root.add(morningFishBoat.boat);
+  boats.push({ group: morningFishBoat.boat, oarPivot: morningFishBoat.oarPivot, mode: 'morning_market', x: 3.45, z: -3.4, phase: 2.1 });
+
   // =========================================================================
-  // 9. 自然弯曲枝干植物系统：依依垂柳、烟雨桃花树、潇湘修竹（彻底告别绿球蘑菇树！）
+  // 10. 植物景观：垂柳、桃花、翠竹与天井/河畔宽叶芭蕉（雨打芭蕉立体声源！）
   // =========================================================================
   function createNaturalWillow(x, z, scale = 1) {
     const tree = new THREE.Group();
@@ -1571,16 +1863,13 @@ export function buildJianghuTown(scene) {
     addObstacle(x, z, 0.42, 0.42);
 
     const leanDir = x < 0 ? 1 : -1;
-
-    // Curved gnarled main trunk (CatmullRomCurve3 TubeGeometry)
     const trunkPts = [
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(leanDir * 0.25, 1.2, 0.08),
       new THREE.Vector3(leanDir * 0.68, 2.4, -0.05),
       new THREE.Vector3(leanDir * 1.05, 3.25, 0)
     ];
-    const trunkGeom = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trunkPts), 10, 0.20, 7, false);
-    // Taper trunk radius upward
+    const trunkGeom = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trunkPts), 9, 0.19, 7, false);
     const tPos = trunkGeom.attributes.position;
     for (let i = 0; i < tPos.count; i++) {
       const py = tPos.getY(i);
@@ -1598,52 +1887,80 @@ export function buildJianghuTown(scene) {
     canopyPivot.position.set(leanDir * 1.05, 3.25, 0);
     tree.add(canopyPivot);
 
-    // 5 graceful arching boughs + alpha-cutout hanging willow leaf curtains!
-    const boughAngles = [0, 1.25, 2.5, 3.75, 5.0];
-    for (const ang of boughAngles) {
+    for (const ang of [0, 1.25, 2.5, 3.75, 5.0]) {
       const bx = Math.cos(ang) * 1.15 + leanDir * 0.25;
       const bz = Math.sin(ang) * 1.15;
-      const boughCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(bx * 0.55, 0.55, bz * 0.55),
-        new THREE.Vector3(bx, 0.35, bz)
-      ]);
-      const bough = new THREE.Mesh(new THREE.TubeGeometry(boughCurve, 6, 0.055, 5, false), mats.darkWood);
+      const bough = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(bx * 0.55, 0.55, bz * 0.55),
+            new THREE.Vector3(bx, 0.35, bz)
+          ]),
+          5,
+          0.05,
+          5,
+          false
+        ),
+        mats.darkWood
+      );
       canopyPivot.add(bough);
 
-      // Crossed vertical curtains of hand-painted willow strands hanging from each bough
       for (const rotOffset of [0, Math.PI * 0.42]) {
-        const curtain = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 2.65), mats.willowFoliage);
+        const curtain = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 2.65, 2, 4), mats.willowFoliage);
         curtain.position.set(bx * 0.88, -0.78, bz * 0.88);
         curtain.rotation.y = ang + rotOffset;
         canopyPivot.add(curtain);
       }
     }
-
-    // Upper crown willow leaf drapes
-    for (let k = 0; k < 3; k++) {
-      const topCurtain = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.9), mats.willowFoliage);
-      topCurtain.position.set(0, -0.15, 0);
-      topCurtain.rotation.y = (k / 3) * Math.PI;
-      topCurtain.rotation.x = 0.18;
-      canopyPivot.add(topCurtain);
-    }
-
-    animatedWillows.push({ pivot: canopyPivot, phase: x + z * 0.6 });
   }
 
   for (const [wx, wz, ws] of [
-    [-5.8, -4.6, 0.96],
-    [-5.9, 25.2, 1.02],
-    [-5.8, -17.5, 0.94],
-    [6.1, 14.2, 0.96],
-    [5.9, 21.5, 0.95],
-    [5.8, -18.2, 1.02]
+    [-5.8, -3.4, 0.94],
+    [-5.9, 26.8, 1.02],
+    [-5.8, -18.2, 0.94],
+    [6.1, 12.2, 0.96],
+    [5.9, 20.2, 0.95],
+    [5.8, -17.8, 1.0]
   ]) {
     createNaturalWillow(wx, wz, ws);
   }
 
-  // Blooming Jiangnan Peach Blossom Trees (烟雨桃花映粉墙石桥！)
+  // Broad-Leaf Plantain / Banana Clusters (雨打芭蕉：触发高频雨滴微颤 WPO + 左右耳立体声宽叶拍打音效！)
+  function createPlantainCluster(x, z, scale = 1) {
+    const cluster = new THREE.Group();
+    cluster.position.set(x, 0, z);
+    cluster.scale.setScalar(scale);
+    root.add(cluster);
+    addObstacle(x, z, 0.45, 0.45);
+    plantainLocations.push(new THREE.Vector3(x, 1.4, z));
+
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 1.15, 7), mats.bamboo);
+    stem.position.y = 0.58;
+    cluster.add(stem);
+
+    const leafCount = 7;
+    for (let i = 0; i < leafCount; i++) {
+      const ang = (i / leafCount) * Math.PI * 2 + x;
+      const tilt = 0.58 + (i % 3) * 0.18;
+      const leafPivot = new THREE.Group();
+      leafPivot.position.y = 0.98 + (i % 2) * 0.16;
+      leafPivot.rotation.y = ang;
+
+      const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.95, 2, 5), mats.plantainLeaf);
+      blade.position.set(0, 0.55, 0.72);
+      blade.rotation.x = tilt;
+      leafPivot.add(blade);
+      cluster.add(leafPivot);
+    }
+  }
+
+  createPlantainCluster(-8.5, -4.4, 1.05);  // Right beside Teahouse entrance & sky-bridge!
+  createPlantainCluster(5.9, -7.8, 1.0);    // Beside Tea Pavilion approach
+  createPlantainCluster(-8.6, 17.8, 0.98);  // Beside Corridor south courtyard
+  createPlantainCluster(8.4, -17.2, 1.08);  // Academy courtyard corner
+
+  // Peach Blossom Trees
   function createPeachBlossomTree(x, z, scale = 1, leanX = 0.35) {
     const tree = new THREE.Group();
     tree.position.set(x, 0, z);
@@ -1651,45 +1968,47 @@ export function buildJianghuTown(scene) {
     root.add(tree);
     addObstacle(x, z, 0.36, 0.36);
 
-    const trunkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(leanX * 0.4, 0.95, 0.1),
-      new THREE.Vector3(leanX * 0.9, 1.95, -0.08),
-      new THREE.Vector3(leanX * 1.25, 2.55, 0.05)
-    ]);
-    const trunk = new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 9, 0.13, 6, false), mats.darkWood);
-    trunk.castShadow = true;
+    const trunk = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(leanX * 0.4, 0.95, 0.1),
+          new THREE.Vector3(leanX * 0.9, 1.95, -0.08),
+          new THREE.Vector3(leanX * 1.25, 2.55, 0.05)
+        ]),
+        8,
+        0.13,
+        6,
+        false
+      ),
+      mats.darkWood
+    );
     tree.add(trunk);
 
     const crown = new THREE.Group();
     crown.position.set(leanX * 1.2, 2.5, 0);
     tree.add(crown);
 
-    const sprays = [
+    for (const [sx, sy, sz, size, ry] of [
       [0, 0.35, 0, 2.3, 0.1],
       [-0.75, 0.15, 0.55, 1.9, 0.7],
       [0.8, 0.2, -0.45, 2.0, 1.6],
       [0.35, 0.55, 0.65, 1.85, 2.4]
-    ];
-    for (const [sx, sy, sz, size, ry] of sprays) {
+    ]) {
       for (const cross of [0, Math.PI * 0.48]) {
         const card = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mats.peachBlossom);
         card.position.set(sx, sy, sz);
         card.rotation.y = ry + cross;
-        card.rotation.z = (cross === 0 ? 1 : -1) * 0.08;
         crown.add(card);
       }
     }
-    animatedWillows.push({ pivot: crown, phase: x * 1.1 + z });
   }
 
-  // Peach blossom trees accentuating bridge entrances, tavern courtyard & tea pavilion!
   createPeachBlossomTree(6.1, 2.8, 1.0, -0.45);
-  createPeachBlossomTree(-6.2, -3.2, 0.95, 0.45);
+  createPeachBlossomTree(-6.1, -2.4, 0.92, 0.45);
   createPeachBlossomTree(10.2, -8.2, 0.92, -0.3);
-  createPeachBlossomTree(-9.6, 25.8, 1.05, 0.35);
 
-  // Swaying Bamboo Groves with Painted Ink-Leaf Sprays (翠竹林)
+  // Bamboo Clusters
   function createBambooCluster(cx, cz, count) {
     for (let i = 0; i < count; i++) {
       const ang = i * 2.39996;
@@ -1698,57 +2017,69 @@ export function buildJianghuTown(scene) {
       const bz = cz + Math.sin(ang) * r;
       const bh = 5.4 + (i % 5) * 0.95;
 
-      const stalkPivot = new THREE.Group();
-      stalkPivot.position.set(bx, 0, bz);
-      root.add(stalkPivot);
-
       const culm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, bh, 6), mats.bamboo);
-      culm.position.y = bh * 0.5;
-      stalkPivot.add(culm);
+      culm.position.set(bx, bh * 0.5, bz);
+      root.add(culm);
 
-      for (let k = 0; k < 3; k++) {
-        const spray = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), mats.bambooFoliage);
-        spray.position.set(0, bh * (0.68 + k * 0.12), 0);
+      for (let k = 0; k < 2; k++) {
+        const spray = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75, 2, 2), mats.bambooFoliage);
+        spray.position.set(bx, bh * (0.74 + k * 0.14), bz);
         spray.rotation.y = i * 0.9 + k * 1.1;
         spray.rotation.x = 0.22;
-        stalkPivot.add(spray);
+        root.add(spray);
       }
-
-      animatedBamboos.push({ pivot: stalkPivot, phase: bx * 0.5 + bz * 0.4 });
     }
   }
-
-  createBambooCluster(19.8, 21.5, 18);
-  createBambooCluster(17.8, 14.2, 10);
-  createBambooCluster(-19.5, -14.8, 12);
-  createBambooCluster(19.2, -13.2, 10);
+  createBambooCluster(18.5, 18.5, 14);
+  createBambooCluster(-19.5, -14.8, 10);
+  createBambooCluster(18.8, -13.2, 10);
 
   // =========================================================================
-  // 10. 千里水墨连绵层峦远山 (Continuous 360° Layered Ink-Wash Mountain Curtains)
+  // 11. 水墨远景降级古镇剪影群 (HLOD Ink-Wash Distant Town & Mountain Ridges)
   // =========================================================================
+  function createHLODBuildingCluster(zStart, zDir) {
+    for (let i = 0; i < 8; i++) {
+      for (const side of [-1, 1]) {
+        const hx = side * (8.5 + (i % 3) * 4.8);
+        const hz = zStart + zDir * (i * 5.2 + (side > 0 ? 1.8 : 0));
+        const hw = 5.6 + (i % 2) * 1.6;
+        const hd = 6.2 + (i % 3) * 1.2;
+        const hh = 3.4 + (i % 3) * 1.3;
+
+        const block = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd), mats.hlodInk);
+        block.position.set(hx, hh * 0.5, hz);
+        root.add(block);
+
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(hw * 0.82, 1.75, 4), mats.hlodInk);
+        roof.position.set(hx, hh + 0.85, hz);
+        roof.rotation.y = Math.PI * 0.25;
+        roof.scale.set(1, 1, hd / hw);
+        root.add(roof);
+      }
+    }
+    // Distant misty stone arch bridge silhouette in background
+    const farBridge = new THREE.Mesh(new THREE.TorusGeometry(5.6, 1.2, 6, 16, Math.PI), mats.hlodInk);
+    farBridge.position.set(0, -0.4, zStart + zDir * 16);
+    root.add(farBridge);
+  }
+  createHLODBuildingCluster(-38, -1);
+  createHLODBuildingCluster(39, 1);
+
   const mountainColors = [0x35494d, 0x465c61, 0x5b7277];
   const mountainMeshes = [];
-
   for (let layer = 0; layer < 3; layer++) {
-    const radius = 64 + layer * 24;
+    const radius = 68 + layer * 24;
     const baseH = 22 + layer * 8;
-    const radialSegs = 96;
-    const cylGeom = new THREE.CylinderGeometry(radius, radius, baseH, radialSegs, 1, true);
+    const cylGeom = new THREE.CylinderGeometry(radius, radius, baseH, 84, 1, true);
     const cPos = cylGeom.attributes.position;
-
     for (let i = 0; i < cPos.count; i++) {
-      const py = cPos.getY(i);
-      if (py > 0) {
-        const px = cPos.getX(i);
-        const pz = cPos.getZ(i);
-        const ang = Math.atan2(pz, px);
-        // Continuous multi-harmonic Jiangnan mountain ridge silhouette
+      if (cPos.getY(i) > 0) {
+        const ang = Math.atan2(cPos.getZ(i), cPos.getX(i));
         const ridge =
           Math.sin(ang * 5 + layer * 1.7) * 0.34 +
           Math.cos(ang * 9 - layer * 2.3) * 0.22 +
           Math.sin(ang * 15 + layer * 0.8) * 0.11 +
           0.42;
-        // Dip gently along North/South canal axis (ang ~ +-PI/2) so river recedes into mist
         const valleyDip = 1 - Math.pow(Math.abs(Math.sin(ang)), 6.0) * (layer === 0 ? 0.78 : 0.42);
         cPos.setY(i, -2.0 + baseH * (0.35 + ridge * 0.65) * valleyDip);
       } else {
@@ -1756,7 +2087,6 @@ export function buildJianghuTown(scene) {
       }
     }
     cylGeom.computeVertexNormals();
-
     const mMat = new THREE.MeshBasicMaterial({
       color: mountainColors[layer],
       side: THREE.BackSide,
@@ -1768,41 +2098,148 @@ export function buildJianghuTown(scene) {
   }
 
   // =========================================================================
-  // 11. 地形高度与碰撞检测 + 每帧更新
+  // 12. 四层立体水陆高度场、通行碰撞与空间遮蔽查询 API
   // =========================================================================
-  function getGroundHeight(x, z) {
-    if (Math.abs(z) <= 1.95 && Math.abs(x) <= bridgeHalfSpan) {
+  /**
+   * 根据角色当前高度 currentY 解析四层立体地形高度（支持登楼、二楼连廊、披檐瓦面与桥下暗道！）
+   */
+  function getGroundHeight(x, z, currentY = 0) {
+    // Layer 4A: Teahouse Interior Wooden Staircase (z ∈ [-13.6, -12.1], x ∈ [-14.0, -8.8])
+    if (z >= -13.6 && z <= -12.1 && x >= -14.2 && x <= -8.7) {
+      const t = THREE.MathUtils.clamp((-8.9 - x) / (-13.8 - -8.9), 0, 1);
+      const stairY = THREE.MathUtils.lerp(0.28, 3.68, t);
+      if (currentY >= stairY - 1.25) return stairY;
+    }
+
+    // Layer 4B: Teahouse 2F Room & Riverside Balcony (x ∈ [-15.1, -5.9], z ∈ [-13.6, -5.2])
+    if (currentY > 2.2 && x >= -15.1 && x <= -5.9 && z >= -13.6 && z <= -5.1) {
+      return 3.70;
+    }
+
+    // Layer 4C: 2F Covered Timber Sky-Bridge over West Alley (x ∈ [-13.6, -11.4], z ∈ [-5.2, +2.1])
+    if (currentY > 2.2 && x >= -13.65 && x <= -11.35 && z >= -5.2 && z <= 2.1) {
+      return 3.69;
+    }
+
+    // Layer 4D: Low Pitched Tiled Side-Eave Rooftop Crossing (x ∈ [-13.9, -11.1], z ∈ [2.0, 6.9])
+    if (currentY > 2.1 && x >= -13.95 && x <= -11.05 && z >= 2.0 && z <= 6.9) {
+      return 3.50;
+    }
+
+    // Layer 4E: Neighboring Old Courtyard 2F Attic Terrace (x ∈ [-15.4, -10.8], z ∈ [6.8, 9.6])
+    if (currentY > 2.1 && x >= -15.4 && x <= -10.8 && z >= 6.8 && z <= 9.6) {
+      return 3.54;
+    }
+
+    // Central Stone Arch Bridge Deck (if above under-bridge towpath level)
+    if (Math.abs(z) <= 1.95 && Math.abs(x) <= bridgeHalfSpan && currentY > -0.08) {
       return bridgeDeckY(x) + 0.04;
     }
-    const dxTea = x - 7.1;
-    const dzTea = z + 11.5;
-    if (dxTea * dxTea + dzTea * dzTea < 3.15 * 3.15) {
-      return 0.40;
+
+    // Layer 2: Under-Bridge Waterside Towpath (x ∈ [4.0, 5.05], z ∈ [-4.2, 4.2])
+    if (x >= 3.95 && x <= 5.08 && Math.abs(z) <= 4.3 && currentY < 0.35) {
+      return -0.16;
     }
-    const dxCourt = x - 13.8;
-    const dzCourt = z - 20.5;
-    if (dxCourt * dxCourt + dzCourt * dzCourt < 4.8 * 4.8) {
-      return 0.22;
+
+    // Waterside Dock Steps (河埠头石阶)
+    for (const d of dockDefs) {
+      if (Math.abs(z - d.z) <= 1.65) {
+        const rel = (x - d.x) * d.dir;
+        if (rel >= -0.25 && rel <= 1.35) {
+          return -0.02 - (rel / 1.35) * 0.34;
+        }
+      }
     }
+
+    // Teahouse 1F Interior Wooden Floor
+    if (x >= -15.2 && x <= -7.7 && z >= -13.7 && z <= -5.3) {
+      return 0.28;
+    }
+
+    // Waterside Tea Pavilion Deck
+    if (Math.hypot(x - 7.1, z + 11.5) < 3.15) return 0.40;
+
+    // Waterside Opera Stage Deck
+    if (Math.abs(x - 9.0) < 3.25 && Math.abs(z - 25.5) < 3.25) return 1.18;
+
+    // Secluded Water-Only Backyard Courtyard Deck
+    if (x >= 4.0 && x <= 8.2 && Math.abs(z + 32.0) <= 2.5) return 0.29;
+
+    // Covered Corridor Wooden Planks
+    if (x >= -8.05 && x <= -5.45 && z >= 4.0 && z <= 25.5) return 0.06;
+
     return 0.0;
   }
 
-  function isWalkable(x, z) {
-    if (Math.abs(x) > 22 || Math.abs(z) > 34) return false;
-    const onBridge = Math.abs(z) <= 1.8 && Math.abs(x) <= bridgeHalfSpan + 0.3;
-    const dxTea = x - 7.1;
-    const dzTea = z + 11.5;
-    const onTeaDeck = dxTea * dxTea + dzTea * dzTea < 2.5 * 2.5;
+  function isWalkable(x, z, currentY = 0) {
+    if (Math.abs(x) > 23 || Math.abs(z) > 37) return false;
 
-    if (!onBridge && !onTeaDeck && Math.abs(x) < 5.55) {
+    const nextY = getGroundHeight(x, z, currentY);
+    // Cannot step off a 2nd-floor balcony into midair (> 1.3m drop)!
+    if (Math.abs(nextY - currentY) > 1.25) return false;
+
+    // Flooded check: when storm surge raises currentWaterY, low steps & under-bridge path flood!
+    if (nextY < currentWaterY + 0.04) return false;
+
+    // Upper floor traversal bypasses ground-floor canal & wall bounds
+    if (nextY > 2.4) return true;
+
+    const onBridge = Math.abs(z) <= 1.82 && Math.abs(x) <= bridgeHalfSpan + 0.3 && currentY > -0.08;
+    const onUnderBridge = x >= 4.0 && x <= 5.05 && Math.abs(z) <= 4.3;
+    const onTeaDeck = Math.hypot(x - 7.1, z + 11.5) < 2.5;
+    const onSecretDeck = x >= 4.1 && x <= 7.9 && Math.abs(z + 32.0) <= 2.3;
+    let onDock = false;
+    for (const d of dockDefs) {
+      const rel = (x - d.x) * d.dir;
+      if (Math.abs(z - d.z) <= 1.5 && rel >= -0.25 && rel <= 1.25) onDock = true;
+    }
+
+    if (!onBridge && !onUnderBridge && !onTeaDeck && !onSecretDeck && !onDock && Math.abs(x) < 5.48) {
       return false;
     }
+
     for (const ob of obstacles) {
-      if (x > ob.minX && x < ob.maxX && z > ob.minZ && z < ob.maxZ) {
+      if (currentY < (ob.maxY ?? 2.5) && x > ob.minX && x < ob.maxX && z > ob.minZ && z < ob.maxZ) {
         return false;
       }
     }
     return true;
+  }
+
+  /**
+   * 空间环境感知：返回玩家当前所处区域的避雨状态、室内隔音、脚下材质与最近芭蕉树立体声方位
+   */
+  function getZoneInfo(x, y, z) {
+    let sheltered = false;
+    let indoor = false;
+
+    for (const sz of shelterZones) {
+      if (x >= sz.minX && x <= sz.maxX && z >= sz.minZ && z <= sz.maxZ) {
+        sheltered = true;
+        if (sz.indoor && y < 2.5) indoor = true;
+      }
+    }
+    if (y > 2.4 && x >= -15.1 && x <= -5.9 && z >= -13.6 && z <= 2.1) {
+      sheltered = true;
+    }
+
+    let surfaceType = 'stone';
+    if (y > 3.2 && z >= 2.0 && z <= 6.9) surfaceType = 'roof_tile';
+    else if (indoor || y > 2.4) surfaceType = 'indoor_wood';
+    else if (
+      (x >= -8.05 && x <= -5.45 && z >= 4.0 && z <= 25.5) ||
+      Math.hypot(x - 7.1, z + 11.5) < 3.1 ||
+      (Math.abs(x - 9.0) < 3.2 && Math.abs(z - 25.5) < 3.2)
+    ) {
+      surfaceType = 'corridor_wood';
+    }
+
+    return {
+      sheltered,
+      indoor,
+      windowsClosed: teahouseWindowsClosed,
+      surfaceType
+    };
   }
 
   const lookDir = new THREE.Vector3();
@@ -1810,16 +2247,17 @@ export function buildJianghuTown(scene) {
 
   function renderWaterReflection(renderer, activeScene, camera) {
     water.visible = false;
+    waterClipPlane.constant = -currentWaterY + 0.02;
     mirrorCamera.projectionMatrix.copy(camera.projectionMatrix);
     mirrorCamera.position.set(
       camera.position.x,
-      2 * WATER_Y - camera.position.y,
+      2 * currentWaterY - camera.position.y,
       camera.position.z
     );
     camera.getWorldDirection(lookDir);
     reflTarget.set(
       camera.position.x + lookDir.x * 24,
-      2 * WATER_Y - (camera.position.y + lookDir.y * 24),
+      2 * currentWaterY - (camera.position.y + lookDir.y * 24),
       camera.position.z + lookDir.z * 24
     );
     mirrorCamera.up.set(0, 1, 0);
@@ -1829,9 +2267,12 @@ export function buildJianghuTown(scene) {
     mirrorVP.multiplyMatrices(mirrorCamera.projectionMatrix, mirrorCamera.matrixWorldInverse);
     waterMat.uniforms.uMirrorVP.value.copy(mirrorVP);
     waterMat.uniforms.uCamPos.value.copy(camera.position);
+    mats.hlodInk.uniforms.uCamPos.value.copy(camera.position);
     if (activeScene.fog) {
       waterMat.uniforms.uFogColor.value.copy(activeScene.fog.color);
       waterMat.uniforms.uFogDensity.value = activeScene.fog.density;
+      mats.hlodInk.uniforms.uFogColor.value.copy(activeScene.fog.color);
+      mats.hlodInk.uniforms.uFogDensity.value = activeScene.fog.density;
     }
 
     const prevShadowAuto = renderer.shadowMap.autoUpdate;
@@ -1846,19 +2287,91 @@ export function buildJianghuTown(scene) {
     water.visible = true;
   }
 
-  function update(elapsed, dt, windStrength = 1.0) {
+  /**
+   * 推进水体涨落、乌篷船推开浮萍落花、船尾 V 字水波、开合木窗动画与植物雨滴微颤 WPO
+   */
+  function update(elapsed, dt, windStrength = 1.0, rainIntensity = 0.6, activeBoatState = null) {
+    // Smooth rising/falling canal water level ("黄昏骤雨河水上涨淹没低处石阶")
+    currentWaterY = THREE.MathUtils.lerp(currentWaterY, targetWaterY, Math.min(1, dt * 1.6));
+    water.position.y = currentWaterY;
     waterMat.uniforms.uTime.value = elapsed;
 
+    // Update foliage rain micro-tremor & wind WPO shaders
+    for (const u of wpoUniforms) {
+      u.uTime.value = elapsed;
+      u.uWindStrength.value = windStrength;
+      u.uRainImpact.value = rainIntensity;
+    }
+
+    // Animate operable teahouse lattice windows swinging open or shut
+    const targetWinAngle = teahouseWindowsClosed ? 0.0 : 0.95;
+    windowAnimAngle = THREE.MathUtils.lerp(windowAnimAngle, targetWinAngle, Math.min(1, dt * 7.5));
+    for (const ow of operableWindows) {
+      ow.hingeL.rotation.y = -windowAnimAngle;
+      ow.hingeR.rotation.y = windowAnimAngle;
+    }
+
+    // Update boat wake uniforms from player boat (if sailing) or ambient boat
+    let wakeX = ambientBoat.boat.position.x;
+    let wakeZ = ambientBoat.boat.position.z;
+    let wakeDirX = 0;
+    let wakeDirZ = 1;
+    let wakeSpeed = 1.35;
+
+    if (activeBoatState && activeBoatState.speedAbs > 0.12) {
+      wakeX = activeBoatState.x;
+      wakeZ = activeBoatState.z;
+      wakeDirX = Math.sin(activeBoatState.rotY) * activeBoatState.moveSign;
+      wakeDirZ = Math.cos(activeBoatState.rotY) * activeBoatState.moveSign;
+      wakeSpeed = activeBoatState.speedAbs;
+    }
+    waterMat.uniforms.uBoatPos.value.set(wakeX, wakeZ);
+    waterMat.uniforms.uBoatDir.value.set(wakeDirX, wakeDirZ).normalize();
+    waterMat.uniforms.uBoatSpeed.value = wakeSpeed;
+
+    // Background boats
     for (const b of boats) {
       if (b.mode === 'glide') {
         b.z += b.speed * dt;
-        if (b.z > 38) b.z = -38;
+        if (b.z > 40) b.z = -40;
         b.group.position.z = b.z;
         b.group.position.x = b.x + Math.sin(elapsed * 0.45) * 0.22;
+        if (b.oarPivot) b.oarPivot.rotation.y = Math.sin(elapsed * 2.4) * 0.24;
       }
-      b.group.position.y = -0.35 + Math.sin(elapsed * 1.8 + b.phase) * 0.032;
-      b.group.rotation.z = Math.sin(elapsed * 1.4 + b.phase) * 0.026;
-      b.group.rotation.x = Math.cos(elapsed * 1.1 + b.phase) * 0.015;
+      b.group.position.y = currentWaterY + Math.sin(elapsed * 1.8 + b.phase) * 0.028;
+      b.group.rotation.z = Math.sin(elapsed * 1.4 + b.phase) * 0.022;
+    }
+
+    // Floating duckweed & fallen petals pushed aside by boats! ("船头推开水面浮萍与落花")
+    const boatPushers = [
+      { x: ambientBoat.boat.position.x, z: ambientBoat.boat.position.z, r: 2.1 }
+    ];
+    if (activeBoatState) {
+      boatPushers.push({ x: activeBoatState.x, z: activeBoatState.z, r: 2.35 });
+    }
+    for (const fl of floaters) {
+      for (const bp of boatPushers) {
+        const dx = fl.x - bp.x;
+        const dz = fl.z - bp.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < bp.r && dist > 0.01) {
+          const push = ((bp.r - dist) / bp.r) * 3.8 * dt;
+          fl.vx += (dx / dist) * push;
+          fl.vz += (dz / dist) * push;
+        }
+      }
+      // Gently drift back toward resting current lane
+      fl.vx += (fl.homeX - fl.x) * 0.25 * dt;
+      fl.vz += (fl.homeZ - fl.z) * 0.08 * dt;
+      fl.vx *= 0.94;
+      fl.vz *= 0.94;
+      fl.x = THREE.MathUtils.clamp(fl.x + fl.vx, -4.4, 4.4);
+      fl.z += fl.vz + dt * 0.12;
+      if (fl.z > 36) {
+        fl.z = -30;
+        fl.homeZ = -30;
+      }
+      fl.mesh.position.set(fl.x, currentWaterY + 0.022, fl.z);
     }
 
     for (const l of animatedLanterns) {
@@ -1878,38 +2391,50 @@ export function buildJianghuTown(scene) {
       pos.needsUpdate = true;
     }
 
-    for (const w of animatedWillows) {
-      w.pivot.rotation.z = Math.sin(elapsed * 1.15 + w.phase) * 0.045 * windStrength;
-      w.pivot.rotation.x = Math.cos(elapsed * 0.9 + w.phase) * 0.03 * windStrength;
-    }
-    for (const bm of animatedBamboos) {
-      bm.pivot.rotation.z = Math.sin(elapsed * 1.45 + bm.phase) * 0.035 * windStrength;
-      bm.pivot.rotation.x = Math.cos(elapsed * 1.15 + bm.phase) * 0.025 * windStrength;
-    }
-
-    forgeLight.intensity = 3.6 + Math.sin(elapsed * 9.3) * 0.55 + Math.cos(elapsed * 15.1) * 0.3;
+    forgeLight.intensity = 3.4 + Math.sin(elapsed * 9.3) * 0.5 + Math.cos(elapsed * 15.1) * 0.25;
+    stoveLight.intensity = 2.2 + Math.sin(elapsed * 7.7) * 0.35;
   }
 
-  function applyAtmosphere({ lanternGlow, windowGlow, wetness, mountainTint, waterColor, sunColor, sunDir }) {
+  function applyAtmosphere({
+    presetId,
+    lanternGlow,
+    windowGlow,
+    wetness,
+    puddleLevel = 0.45,
+    targetWaterLevel = -0.38,
+    rippleStrength = 0.024,
+    mountainTint,
+    hlodWallColor,
+    hlodInkColor,
+    waterColor,
+    sunColor,
+    sunDir
+  }) {
+    targetWaterY = targetWaterLevel;
+    waterMat.uniforms.uRippleStrength.value = rippleStrength;
+
+    for (const pu of porosityUniforms) {
+      pu.uWetness.value = wetness;
+      pu.uPuddleLevel.value = puddleLevel;
+    }
+
     mats.lantern.emissiveIntensity = lanternGlow;
-    mats.lanternHalo.opacity = THREE.MathUtils.clamp(lanternGlow * 0.28, 0.10, 0.78);
+    mats.lanternHalo.opacity = THREE.MathUtils.clamp(lanternGlow * 0.27, 0.06, 0.76);
     mats.windowLattice.emissiveIntensity = windowGlow;
     for (const light of lanternLights) {
-      light.intensity = lanternGlow * 2.0;
+      light.intensity = lanternGlow * 1.95;
     }
-    mats.streetStone.roughness = THREE.MathUtils.lerp(0.62, 0.20, wetness);
-    mats.roofDouble.roughness = THREE.MathUtils.lerp(0.52, 0.22, wetness);
-    mats.bridgeStone.roughness = THREE.MathUtils.lerp(0.60, 0.24, wetness);
 
-    if (waterColor !== undefined) {
-      waterMat.uniforms.uWaterColor.value.setHex(waterColor);
-    }
-    if (sunColor !== undefined) {
-      waterMat.uniforms.uSunColor.value.setHex(sunColor);
-    }
-    if (sunDir) {
-      waterMat.uniforms.uSunDir.value.copy(sunDir).normalize();
-    }
+    // Ecological props visibility tied to the 4D Time/Weather matrix!
+    morningFishBoat.boat.visible = presetId === 'morning_mist';
+    nightMarketStall.visible = presetId === 'night_clearing';
+    mats.footprintDecal.opacity = presetId === 'night_clearing' ? 0.88 : 0.0;
+
+    if (hlodWallColor !== undefined) mats.hlodInk.uniforms.uWallColor.value.setHex(hlodWallColor);
+    if (hlodInkColor !== undefined) mats.hlodInk.uniforms.uInkColor.value.setHex(hlodInkColor);
+    if (waterColor !== undefined) waterMat.uniforms.uWaterColor.value.setHex(waterColor);
+    if (sunColor !== undefined) waterMat.uniforms.uSunColor.value.setHex(sunColor);
+    if (sunDir) waterMat.uniforms.uSunDir.value.copy(sunDir).normalize();
     if (mountainTint) {
       for (const m of mountainMeshes) {
         m.mesh.material.color.setHex(mountainTint[m.layer]);
@@ -1922,8 +2447,24 @@ export function buildJianghuTown(scene) {
     water,
     mats,
     landmarks,
+    eaveLines,
+    waterVats,
+    plantainLocations,
+    gazingSpots,
+    teaStoveWorldPos,
+    kettleMesh,
+    secretNichePos: new THREE.Vector3(-3.95, 0.32, 0.0),
+    secretCourtyardPos: new THREE.Vector3(5.6, 0.3, -32.0),
+    atticChestPos: new THREE.Vector3(-13.4, 3.6, 8.9),
+    operaStagePos: new THREE.Vector3(7.5, 1.2, 25.5),
+    morningBoatPos: new THREE.Vector3(3.8, 0.0, -3.4),
+    nightMarketPos: new THREE.Vector3(6.8, 0.5, 14.5),
+    getWaterLevel: () => currentWaterY,
     getGroundHeight,
     isWalkable,
+    getZoneInfo,
+    toggleTeahouseWindows,
+    areWindowsClosed: () => teahouseWindowsClosed,
     renderWaterReflection,
     update,
     applyAtmosphere

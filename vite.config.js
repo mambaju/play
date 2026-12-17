@@ -13,5 +13,15 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     allowedHosts: true
+  },
+  build: {
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: ['three']
+        }
+      }
+    }
   }
 });

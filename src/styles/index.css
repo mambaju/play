@@ -1,26 +1,26 @@
 :root {
-  /* 江南水墨宣纸色板 (HSL Curated Ink-Wash & Rice-Paper Palette) */
-  --ink-deep: hsla(202, 24%, 10%, 0.82);
-  --ink-surface: hsla(200, 20%, 14%, 0.74);
-  --ink-elevated: hsla(198, 16%, 20%, 0.78);
-  --ink-hover: hsla(195, 16%, 26%, 0.88);
+  /* 江南烟雨宣纸与徽墨色板 (Curated Ink-Wash & Smoked Rice-Paper Palette) */
+  --ink-deep: hsla(200, 24%, 10%, 0.84);
+  --ink-surface: hsla(198, 20%, 13%, 0.72);
+  --ink-elevated: hsla(196, 18%, 18%, 0.82);
+  --ink-hover: hsla(194, 16%, 24%, 0.90);
 
-  --paper-primary: hsl(40, 28%, 92%);
-  --paper-secondary: hsl(38, 16%, 76%);
-  --paper-muted: hsl(192, 10%, 62%);
+  --paper-primary: hsl(40, 26%, 92%);
+  --paper-secondary: hsl(38, 15%, 76%);
+  --paper-muted: hsl(192, 10%, 60%);
 
-  --hairline: hsla(40, 24%, 84%, 0.17);
+  --hairline: hsla(40, 22%, 84%, 0.16);
   --hairline-strong: hsla(40, 28%, 84%, 0.34);
 
-  --cinnabar: hsl(5, 68%, 42%);
-  --cinnabar-soft: hsla(5, 68%, 42%, 0.22);
-  --amber-gold: hsl(37, 58%, 64%);
-  --celadon-jade: hsl(172, 26%, 58%);
+  --cinnabar: hsl(5, 66%, 42%);
+  --cinnabar-soft: hsla(5, 66%, 42%, 0.24);
+  --amber-gold: hsl(36, 56%, 65%);
+  --celadon-jade: hsl(168, 26%, 62%);
 
   --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --radius-sm: 4px;
   --radius-md: 6px;
-  --shadow-scroll: 0 14px 36px rgba(6, 12, 16, 0.44);
+  --shadow-scroll: 0 12px 32px rgba(5, 11, 15, 0.42);
 }
 
 *,
@@ -36,18 +36,11 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: #172226;
+  background-color: #162125;
   color: var(--paper-primary);
   font-family: var(--font-serif);
   -webkit-font-smoothing: antialiased;
   user-select: none;
-}
-
-.sr-svg-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  pointer-events: none;
 }
 
 #viewport-container {
@@ -69,17 +62,53 @@ body {
   cursor: grabbing;
 }
 
-/* Tactile smoked rice-paper surface shared across HUD panels */
+/* =========================================================================
+   Oil-Paper Umbrella Upper Canopy Vignette (撑伞压低天色、聚焦路面水洼倒影)
+   ========================================================================= */
+.umbrella-vignette {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 62px;
+  pointer-events: none;
+  z-index: 14;
+  opacity: 0;
+  transform: translateY(-14px);
+  transition: opacity 420ms ease, transform 420ms ease;
+  background:
+    repeating-conic-gradient(
+      from 180deg at 50% -260px,
+      rgba(44, 28, 16, 0.34) 0deg 0.8deg,
+      rgba(176, 134, 82, 0.10) 0.8deg 6.5deg
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(26, 19, 13, 0.56) 0%,
+      rgba(54, 40, 26, 0.22) 55%,
+      rgba(26, 19, 13, 0) 100%
+    );
+  border-bottom: 1px solid rgba(196, 158, 108, 0.14);
+}
+
+.umbrella-vignette.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Shared Smoked Rice-Paper Panel Surface */
 .title-plaque,
 .mode-segmented,
 .ink-action-btn,
 .ink-icon-btn,
 .hud-dock,
 .story-scroll,
-.nearby-talk-btn {
+.journal-drawer,
+.nearby-talk-btn,
+.whisper-toast {
   background-color: var(--ink-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(11px);
+  -webkit-backdrop-filter: blur(11px);
   border: 1px solid var(--hairline);
   box-shadow: var(--shadow-scroll);
   position: relative;
@@ -87,12 +116,13 @@ body {
 
 .title-plaque::after,
 .hud-dock::after,
-.story-scroll::after {
+.story-scroll::after,
+.journal-drawer::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background-image: radial-gradient(rgba(244, 236, 218, 0.045) 1px, transparent 0);
+  background-image: radial-gradient(rgba(244, 236, 218, 0.04) 1px, transparent 0);
   background-size: 12px 12px;
   pointer-events: none;
 }
@@ -102,15 +132,16 @@ body {
    ========================================================================= */
 .hud-bar-top {
   position: absolute;
-  top: 16px;
-  left: 18px;
-  right: 18px;
+  top: 14px;
+  left: 16px;
+  right: 16px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   pointer-events: none;
   z-index: 20;
+  transition: opacity 360ms ease, transform 360ms ease;
 }
 
 .title-plaque {
@@ -118,8 +149,9 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px 10px 12px;
+  padding: 9px 15px 9px 11px;
   border-radius: var(--radius-md);
+  transition: opacity 280ms ease;
 }
 
 .cinnabar-seal {
@@ -141,16 +173,46 @@ body {
   flex-shrink: 0;
 }
 
+.title-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .title-texts h1 {
-  font-size: 1.22rem;
+  font-size: 1.16rem;
   font-weight: 700;
   letter-spacing: 0.18em;
   color: var(--paper-primary);
   line-height: 1.25;
 }
 
+.diegetic-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  font-size: 0.71rem;
+  letter-spacing: 0.07em;
+  color: var(--celadon-jade);
+  background: rgba(124, 178, 166, 0.11);
+  border: 1px solid rgba(142, 196, 184, 0.24);
+  border-radius: 3px;
+}
+
+.diegetic-badge.is-warm {
+  color: var(--amber-gold);
+  background: rgba(214, 162, 92, 0.14);
+  border-color: rgba(224, 174, 106, 0.34);
+}
+
+.diegetic-badge.is-chilled {
+  color: #b7d3e6;
+  background: rgba(110, 160, 198, 0.16);
+  border-color: rgba(140, 188, 224, 0.34);
+}
+
 .poem-caption {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--paper-secondary);
   letter-spacing: 0.08em;
   margin-top: 2px;
@@ -162,7 +224,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 7px;
 }
 
 .mode-segmented {
@@ -186,8 +248,8 @@ button:active {
 .seg-btn {
   background: transparent;
   border: none;
-  padding: 6px 13px;
-  font-size: 0.82rem;
+  padding: 5px 12px;
+  font-size: 0.80rem;
   letter-spacing: 0.08em;
   color: var(--paper-secondary);
   border-radius: var(--radius-sm);
@@ -205,11 +267,23 @@ button:active {
 
 .ink-action-btn,
 .ink-icon-btn {
-  padding: 8px 14px;
-  font-size: 0.82rem;
-  letter-spacing: 0.08em;
+  padding: 7px 12px;
+  font-size: 0.80rem;
+  letter-spacing: 0.07em;
   border-radius: var(--radius-md);
   color: var(--paper-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ink-action-btn kbd {
+  font-size: 0.68rem;
+  padding: 0 5px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 3px;
+  color: var(--paper-secondary);
+  background: rgba(0, 0, 0, 0.24);
 }
 
 .ink-action-btn:hover,
@@ -220,21 +294,62 @@ button:active {
 
 .ink-action-btn[aria-pressed="true"] {
   color: var(--amber-gold);
-  background-color: hsla(37, 45%, 24%, 0.72);
+  background-color: hsla(36, 42%, 22%, 0.72);
+  border-color: hsla(36, 52%, 60%, 0.36);
+}
+
+.unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--cinnabar);
+  box-shadow: 0 0 6px rgba(210, 65, 50, 0.75);
+}
+
+.unread-dot.is-hidden {
+  display: none;
 }
 
 /* =========================================================================
-   Story / NPC Dialogue Scroll
+   Poetic Environmental Whisper Toast
+   ========================================================================= */
+.whisper-toast {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(580px, calc(100vw - 36px));
+  padding: 8px 18px;
+  border-radius: var(--radius-md);
+  border-color: hsla(38, 38%, 76%, 0.28);
+  background-color: hsla(200, 24%, 11%, 0.82);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  letter-spacing: 0.06em;
+  color: var(--paper-primary);
+  text-align: center;
+  pointer-events: none;
+  z-index: 26;
+  transition: opacity 280ms ease, transform 280ms ease;
+}
+
+.whisper-toast.is-hidden {
+  opacity: 0;
+  transform: translate(-50%, -8px);
+}
+
+/* =========================================================================
+   Story / NPC Dialogue Card & Thread-Bound Journal Drawer
    ========================================================================= */
 .story-scroll {
   position: absolute;
-  right: 18px;
-  top: 82px;
-  width: min(350px, calc(100vw - 36px));
-  padding: 16px 18px;
+  right: 16px;
+  top: 76px;
+  width: min(355px, calc(100vw - 32px));
+  padding: 15px 17px;
   border-radius: var(--radius-md);
   z-index: 25;
-  transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 220ms ease, transform 220ms ease;
 }
 
 .story-scroll.is-hidden {
@@ -243,32 +358,53 @@ button:active {
   transform: translateY(-8px);
 }
 
+.journal-drawer {
+  position: absolute;
+  left: 16px;
+  top: 76px;
+  width: min(395px, calc(100vw - 32px));
+  max-height: calc(100vh - 224px);
+  padding: 15px 17px;
+  border-radius: var(--radius-md);
+  z-index: 27;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.journal-drawer.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-12px);
+}
+
 .scroll-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: 10px;
+  padding-bottom: 9px;
   border-bottom: 1px solid var(--hairline);
 }
 
 .scroll-tag {
   display: inline-block;
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   letter-spacing: 0.14em;
   color: var(--amber-gold);
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .scroll-heading {
-  font-size: 1.08rem;
+  font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--paper-primary);
 }
 
 .scroll-subtitle {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: var(--paper-muted);
   letter-spacing: 0.06em;
   margin-top: 2px;
@@ -291,28 +427,29 @@ button:active {
 }
 
 .scroll-body {
-  margin-top: 12px;
-  font-size: 0.88rem;
+  margin-top: 11px;
+  font-size: 0.86rem;
   line-height: 1.72;
   letter-spacing: 0.04em;
   color: var(--paper-primary);
 }
 
 .scroll-footer {
-  margin-top: 14px;
+  margin-top: 13px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 7px;
 }
 
 .ink-subtle-btn {
   background-color: rgba(235, 224, 200, 0.09);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  padding: 5px 12px;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
+  padding: 5px 11px;
+  font-size: 0.76rem;
+  letter-spacing: 0.07em;
   color: var(--paper-secondary);
 }
 
@@ -321,29 +458,111 @@ button:active {
   color: var(--paper-primary);
 }
 
+.ink-subtle-btn.is-hidden {
+  display: none;
+}
+
+.ink-cinnabar-btn {
+  background-color: var(--cinnabar-soft);
+  border-color: hsla(5, 65%, 56%, 0.52);
+  color: #f8e8d2;
+}
+
+.ink-cinnabar-btn:hover {
+  background-color: hsla(5, 66%, 42%, 0.42);
+}
+
+.journal-status-box {
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(235, 224, 200, 0.05);
+  border: 1px solid var(--hairline);
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: var(--paper-secondary);
+}
+
+.journal-clues-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.clue-seal {
+  font-size: 0.70rem;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--hairline);
+  color: var(--paper-muted);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.clue-seal.is-found {
+  color: #f7e6ce;
+  border-color: hsla(5, 62%, 54%, 0.5);
+  background: var(--cinnabar-soft);
+}
+
+.journal-entries-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 3px;
+  scrollbar-width: thin;
+}
+
+.journal-entry-item {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 19, 23, 0.45);
+  border-left: 2px solid var(--amber-gold);
+}
+
+.journal-entry-item h3 {
+  font-size: 0.82rem;
+  color: var(--amber-gold);
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+
+.journal-entry-item p {
+  font-size: 0.77rem;
+  line-height: 1.62;
+  color: var(--paper-secondary);
+}
+
 /* =========================================================================
-   Nearby NPC Prompt & Walk Touch D-Pad
+   Diegetic Contextual Action Pill & Touch D-Pad
    ========================================================================= */
 .nearby-prompt {
   position: absolute;
   left: 50%;
-  bottom: 142px;
+  bottom: 122px;
   transform: translateX(-50%);
   z-index: 22;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms ease, transform 180ms ease;
 }
 
 .nearby-prompt.is-hidden {
   opacity: 0;
   pointer-events: none;
+  transform: translate(-50%, 6px);
 }
 
 .nearby-talk-btn {
   padding: 8px 18px;
   border-radius: var(--radius-md);
-  font-size: 0.84rem;
+  border-color: hsla(37, 48%, 72%, 0.34);
+  font-size: 0.83rem;
   letter-spacing: 0.08em;
   color: var(--paper-primary);
+}
+
+.nearby-talk-btn:hover {
+  background-color: var(--ink-hover);
+  border-color: var(--amber-gold);
 }
 
 .nearby-talk-btn span {
@@ -353,23 +572,25 @@ button:active {
 
 .nearby-talk-btn kbd {
   display: inline-block;
-  margin-left: 6px;
+  margin-left: 7px;
   padding: 1px 6px;
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   border: 1px solid var(--hairline-strong);
   border-radius: 3px;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--paper-primary);
 }
 
 .walk-overlay {
   position: absolute;
-  left: 18px;
-  bottom: 138px;
+  left: 16px;
+  bottom: 122px;
   z-index: 21;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 5px;
+  transition: opacity 280ms ease;
 }
 
 .walk-overlay.is-hidden {
@@ -378,8 +599,8 @@ button:active {
 
 .dpad-grid {
   display: grid;
-  grid-template-columns: repeat(3, 36px);
-  grid-template-rows: repeat(2, 36px);
+  grid-template-columns: repeat(3, 34px);
+  grid-template-rows: repeat(2, 34px);
   gap: 4px;
 }
 
@@ -388,7 +609,7 @@ button:active {
   backdrop-filter: blur(8px);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--paper-secondary);
   touch-action: manipulation;
 }
@@ -405,7 +626,7 @@ button:active {
 .dpad-right { grid-column: 3; grid-row: 2; }
 
 .walk-hint {
-  font-size: 0.72rem;
+  font-size: 0.70rem;
   color: var(--paper-secondary);
   background: rgba(14, 22, 26, 0.62);
   padding: 3px 8px;
@@ -414,20 +635,20 @@ button:active {
 }
 
 /* =========================================================================
-   Bottom Scroll Dock
+   Bottom Compact Scroll Dock
    ========================================================================= */
 .hud-dock {
   position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 14px;
-  padding: 11px 16px;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  padding: 9px 14px;
   border-radius: var(--radius-md);
   z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  transition: transform 240ms ease, opacity 220ms ease;
+  gap: 7px;
+  transition: transform 260ms ease, opacity 240ms ease;
 }
 
 .hud-dock.is-collapsed {
@@ -441,28 +662,37 @@ button:active {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 18px;
+  gap: 8px 16px;
 }
 
 .dock-row-secondary {
-  padding-top: 8px;
+  padding-top: 6px;
   border-top: 1px solid var(--hairline);
 }
 
 .dock-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
   max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .dock-label {
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   color: var(--paper-muted);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.ecology-caption {
+  font-size: 0.73rem;
+  color: var(--paper-secondary);
+  letter-spacing: 0.05em;
+  opacity: 0.88;
+  padding-left: 4px;
 }
 
 .chip-strip {
@@ -482,15 +712,15 @@ button:active {
   background-color: rgba(240, 232, 214, 0.06);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  padding: 4px 11px;
-  font-size: 0.78rem;
-  letter-spacing: 0.07em;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
   color: var(--paper-secondary);
   white-space: nowrap;
 }
 
 .ink-chip:hover {
-  background-color: rgba(240, 232, 214, 0.14);
+  background-color: rgba(240, 232, 214, 0.15);
   color: var(--paper-primary);
 }
 
@@ -501,32 +731,74 @@ button:active {
   font-weight: 600;
 }
 
-.ink-chip-npc.is-active {
-  background-color: hsla(37, 48%, 34%, 0.36);
-  border-color: hsla(37, 58%, 64%, 0.5);
-  color: var(--amber-gold);
-}
-
 .dock-sliders {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .slider-control {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 0.76rem;
+  gap: 6px;
+  font-size: 0.74rem;
   color: var(--paper-secondary);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
 }
 
 .slider-control input[type="range"] {
-  width: 84px;
+  width: 78px;
   accent-color: var(--amber-gold);
   cursor: pointer;
+}
+
+/* =========================================================================
+   Contemplative Zero-UI Rain-Gazing Mode ("情绪留白 · 听雨发呆位")
+   ========================================================================= */
+.gazing-exit-hint {
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  font-size: 0.75rem;
+  letter-spacing: 0.10em;
+  color: rgba(235, 228, 212, 0.56);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 30;
+  transition: opacity 500ms ease;
+}
+
+.gazing-exit-hint kbd {
+  padding: 1px 5px;
+  border: 1px solid rgba(235, 228, 212, 0.35);
+  border-radius: 3px;
+  font-size: 0.68rem;
+}
+
+#viewport-container.is-rain-gazing .hud-bar-top,
+#viewport-container.is-rain-gazing .hud-dock,
+#viewport-container.is-rain-gazing .walk-overlay,
+#viewport-container.is-rain-gazing .story-scroll,
+#viewport-container.is-rain-gazing .journal-drawer,
+#viewport-container.is-rain-gazing .nearby-prompt {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#viewport-container.is-rain-gazing .gazing-exit-hint {
+  opacity: 1;
+}
+
+/* Manual Pure Canvas "留白" Mode (keeps only top-right restore button subtly accessible) */
+#viewport-container.is-pure-canvas .title-plaque,
+#viewport-container.is-pure-canvas .mode-segmented,
+#viewport-container.is-pure-canvas #btn-umbrella,
+#viewport-container.is-pure-canvas #btn-journal,
+#viewport-container.is-pure-canvas #btn-toggle-audio,
+#viewport-container.is-pure-canvas .walk-overlay {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* =========================================================================
@@ -534,20 +806,24 @@ button:active {
    ========================================================================= */
 @media (max-width: 768px) {
   .hud-bar-top {
-    top: 10px;
-    left: 10px;
-    right: 10px;
+    top: 8px;
+    left: 8px;
+    right: 8px;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
   }
 
   .title-plaque {
-    padding: 8px 12px;
+    padding: 7px 11px;
   }
 
   .title-texts h1 {
-    font-size: 1.05rem;
+    font-size: 1.02rem;
+  }
+
+  .ecology-caption {
+    display: none;
   }
 
   .top-actions {
@@ -557,27 +833,29 @@ button:active {
   .seg-btn,
   .ink-action-btn,
   .ink-icon-btn {
-    padding: 6px 10px;
-    font-size: 0.76rem;
+    padding: 5px 9px;
+    font-size: 0.74rem;
   }
 
-  .story-scroll {
+  .story-scroll,
+  .journal-drawer {
     top: auto;
-    bottom: 154px;
-    left: 10px;
-    right: 10px;
+    bottom: 138px;
+    left: 8px;
+    right: 8px;
     width: auto;
+    max-height: 48vh;
   }
 
   .hud-dock {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-    padding: 9px 12px;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    padding: 8px 10px;
   }
 
   .walk-overlay {
-    left: 10px;
-    bottom: 152px;
+    left: 8px;
+    bottom: 136px;
   }
 }
