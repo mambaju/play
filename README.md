@@ -1,5 +1,7 @@
 # 烟雨古镇 · 烟雨江湖 3D 江南水乡小镇
 
+**在线体验地址**：https://mambaju.github.io/play/
+
 基于 **Three.js + Vanilla CSS + Web Audio API** 构建的沉浸式 3D 武侠江南水乡古镇，纯程序化生成材质、中式飞檐建筑、烟雨天气与古琴雨声声景。
 
 ## 核心特性
