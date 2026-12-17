@@ -1,0 +1,9 @@
+{
+  "install": "npm install --no-audit --no-fund",
+  "terminals": [
+    {
+      "name": "烟雨古镇 3D 预览 (Vite)",
+      "command": "npm run dev"
+    }
+  ]
+}

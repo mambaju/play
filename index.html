@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>烟雨古镇 · 烟雨江湖 3D 江南水乡武侠小镇</title>
+  <meta name="description" content="沉浸式 3D 江南水乡武侠古镇：漫步青石拱桥、听雨酒楼、烟波茶寮与翠竹剑坪，体验四时烟雨意境与江湖人物奇遇。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23b33125'/%3E%3Crect x='5' y='5' width='54' height='54' rx='5' fill='none' stroke='%23f5ead6' stroke-width='2'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f5ead6' font-family='serif'%3E烟%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/styles/index.css" />
+</head>
+<body>
+  <!-- Subtle SVG Rice-Paper Grain Filter for Tactile Ink-Wash Surfaces -->
+  <svg class="sr-svg-defs" aria-hidden="true">
+    <filter id="rice-paper-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" />
+      <feColorMatrix type="matrix" values="0 0 0 0 0.9  0 0 0 0 0.88  0 0 0 0 0.82  0 0 0 0.045 0" />
+    </filter>
+  </svg>
+
+  <main id="viewport-container" aria-label="烟雨古镇三维画卷">
+    <canvas id="jianghu-canvas"></canvas>
+
+    <!-- Top Header: Classical Ink Plaque & Action Controls -->
+    <header id="hud-header" class="hud-bar-top">
+      <div class="title-plaque">
+        <span class="cinnabar-seal" aria-hidden="true">烟雨</span>
+        <div class="title-texts">
+          <h1 id="town-title">烟雨古镇</h1>
+          <p id="atmosphere-poem" class="poem-caption">天青色等烟雨，水墨远山笼轻纱</p>
+        </div>
+      </div>
+
+      <nav class="top-actions" aria-label="视角与江湖动作">
+        <div class="mode-segmented" role="group" aria-label="漫游模式">
+          <button id="btn-mode-orbit" type="button" class="seg-btn is-active" title="自由旋转缩放俯瞰全镇">
+            自由揽胜
+          </button>
+          <button id="btn-mode-walk" type="button" class="seg-btn" title="操控斗笠剑客漫步古镇 (WASD / 点击地面)">
+            侠客漫步
+          </button>
+        </div>
+
+        <button id="btn-sword-flourish" type="button" class="ink-action-btn" title="施展青锋剑气 (空格键)">
+          拔剑试招
+        </button>
+
+        <button id="btn-toggle-audio" type="button" class="ink-action-btn" aria-pressed="false" title="开启或关闭雨声与古琴泛音">
+          烟雨琴音 · 关
+        </button>
+
+        <button id="btn-toggle-hud" type="button" class="ink-icon-btn" aria-expanded="true" title="收起或展开下方控制画轴 (H)">
+          收起画轴
+        </button>
+      </nav>
+    </header>
+
+    <!-- Nearby NPC Prompt Pill (shown in Wanderer Walk Mode when close to an NPC) -->
+    <div id="nearby-prompt" class="nearby-prompt is-hidden" role="status">
+      <button id="btn-talk-nearby" type="button" class="nearby-talk-btn">
+        与 <span id="nearby-npc-name">柳三娘</span> 攀谈 <kbd>E</kbd>
+      </button>
+    </div>
+
+    <!-- Wuxia Dialogue & Landmark Lore Scroll Card -->
+    <aside id="story-scroll" class="story-scroll is-hidden" aria-live="polite">
+      <div class="scroll-header">
+        <div>
+          <span id="scroll-tag" class="scroll-tag">江湖人物</span>
+          <h2 id="scroll-heading" class="scroll-heading">柳三娘</h2>
+          <p id="scroll-subtitle" class="scroll-subtitle">听雨酒楼掌柜</p>
+        </div>
+        <button id="btn-close-scroll" type="button" class="scroll-close-btn" aria-label="关闭卷轴">
+          ×
+        </button>
+      </div>
+      <p id="scroll-body" class="scroll-body">
+        “客官来得正好，外头烟雨正浓，刚温好的十年女儿红，可要满上一碗？”
+      </p>
+      <div class="scroll-footer">
+        <button id="btn-next-dialogue" type="button" class="ink-subtle-btn">
+          继续攀谈
+        </button>
+        <button id="btn-focus-subject" type="button" class="ink-subtle-btn">
+          拉近镜头
+        </button>
+      </div>
+    </aside>
+
+    <!-- On-Screen Touch / Click D-Pad for Wanderer Walk Mode -->
+    <div id="walk-controls-overlay" class="walk-overlay is-hidden" aria-label="侠客移动控制">
+      <div class="dpad-grid">
+        <button id="dpad-up" type="button" class="dpad-btn dpad-up" aria-label="向前行进">▲</button>
+        <button id="dpad-left" type="button" class="dpad-btn dpad-left" aria-label="向左行进">◀</button>
+        <button id="dpad-down" type="button" class="dpad-btn dpad-down" aria-label="向后退步">▼</button>
+        <button id="dpad-right" type="button" class="dpad-btn dpad-right" aria-label="向右行进">▶</button>
+      </div>
+      <p class="walk-hint">WASD / 方向键 / 点击青石街面皆可行走</p>
+    </div>
+
+    <!-- Bottom Control Dock: Time-of-Day, Landmarks, NPCs & Weather Sliders -->
+    <section id="hud-dock" class="hud-dock" aria-label="古镇时辰与胜景导览">
+      <div class="dock-row">
+        <div class="dock-group">
+          <span class="dock-label">四时意境</span>
+          <div class="chip-strip" role="group" aria-label="时辰意境切换">
+            <button id="preset-misty_day" type="button" class="ink-chip is-active" data-preset="misty_day">烟雨江南</button>
+            <button id="preset-dusk_rain" type="button" class="ink-chip" data-preset="dusk_rain">暮色听雨</button>
+            <button id="preset-night_jianghu" type="button" class="ink-chip" data-preset="night_jianghu">夜雨江湖</button>
+            <button id="preset-after_rain" type="button" class="ink-chip" data-preset="after_rain">雨后初霁</button>
+          </div>
+        </div>
+
+        <div class="dock-sliders">
+          <label class="slider-control" for="slider-rain">
+            <span>雨势</span>
+            <input id="slider-rain" type="range" min="0" max="100" value="72" />
+          </label>
+          <label class="slider-control" for="slider-fog">
+            <span>烟岚</span>
+            <input id="slider-fog" type="range" min="40" max="175" value="100" />
+          </label>
+        </div>
+      </div>
+
+      <div class="dock-row dock-row-secondary">
+        <div class="dock-group">
+          <span class="dock-label">古镇胜景</span>
+          <div class="chip-strip" role="group" aria-label="古镇胜景镜头">
+            <button id="view-panorama" type="button" class="ink-chip is-active" data-view="panorama">古镇全览</button>
+            <button id="view-bridge" type="button" class="ink-chip" data-view="bridge">烟波石桥</button>
+            <button id="view-tavern" type="button" class="ink-chip" data-view="tavern">听雨酒楼</button>
+            <button id="view-teahouse" type="button" class="ink-chip" data-view="teahouse">烟波茶寮</button>
+            <button id="view-smithy" type="button" class="ink-chip" data-view="smithy">欧阳铁剑铺</button>
+            <button id="view-bamboo_court" type="button" class="ink-chip" data-view="bamboo_court">翠竹剑坪</button>
+            <button id="view-dock" type="button" class="ink-chip" data-view="dock">古渡乌篷</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <span class="dock-label">江湖人物</span>
+          <div class="chip-strip" role="group" aria-label="拜访江湖人物">
+            <button id="npc-liu_sanniang" type="button" class="ink-chip ink-chip-npc" data-npc="liu_sanniang">柳三娘</button>
+            <button id="npc-ye_qingyi" type="button" class="ink-chip ink-chip-npc" data-npc="ye_qingyi">叶青衣</button>
+            <button id="npc-su_mubai" type="button" class="ink-chip ink-chip-npc" data-npc="su_mubai">苏慕白</button>
+            <button id="npc-ouyang_tie" type="button" class="ink-chip ink-chip-npc" data-npc="ouyang_tie">欧阳铁</button>
+            <button id="npc-dugu_qing" type="button" class="ink-chip ink-chip-npc" data-npc="dugu_qing">独孤青</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,583 @@
+:root {
+  /* 江南水墨宣纸色板 (HSL Curated Ink-Wash & Rice-Paper Palette) */
+  --ink-deep: hsla(202, 24%, 10%, 0.82);
+  --ink-surface: hsla(200, 20%, 14%, 0.74);
+  --ink-elevated: hsla(198, 16%, 20%, 0.78);
+  --ink-hover: hsla(195, 16%, 26%, 0.88);
+
+  --paper-primary: hsl(40, 28%, 92%);
+  --paper-secondary: hsl(38, 16%, 76%);
+  --paper-muted: hsl(192, 10%, 62%);
+
+  --hairline: hsla(40, 24%, 84%, 0.17);
+  --hairline-strong: hsla(40, 28%, 84%, 0.34);
+
+  --cinnabar: hsl(5, 68%, 42%);
+  --cinnabar-soft: hsla(5, 68%, 42%, 0.22);
+  --amber-gold: hsl(37, 58%, 64%);
+  --celadon-jade: hsl(172, 26%, 58%);
+
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --shadow-scroll: 0 14px 36px rgba(6, 12, 16, 0.44);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #172226;
+  color: var(--paper-primary);
+  font-family: var(--font-serif);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.sr-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+#viewport-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#jianghu-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+#jianghu-canvas:active {
+  cursor: grabbing;
+}
+
+/* Tactile smoked rice-paper surface shared across HUD panels */
+.title-plaque,
+.mode-segmented,
+.ink-action-btn,
+.ink-icon-btn,
+.hud-dock,
+.story-scroll,
+.nearby-talk-btn {
+  background-color: var(--ink-surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-scroll);
+  position: relative;
+}
+
+.title-plaque::after,
+.hud-dock::after,
+.story-scroll::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: radial-gradient(rgba(244, 236, 218, 0.045) 1px, transparent 0);
+  background-size: 12px 12px;
+  pointer-events: none;
+}
+
+/* =========================================================================
+   Top Bar
+   ========================================================================= */
+.hud-bar-top {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.title-plaque {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 12px;
+  border-radius: var(--radius-md);
+}
+
+.cinnabar-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background-color: var(--cinnabar);
+  color: #f7efe0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  writing-mode: vertical-rl;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 236, 212, 0.38);
+  box-shadow: inset 0 0 0 1px rgba(40, 8, 5, 0.35);
+  flex-shrink: 0;
+}
+
+.title-texts h1 {
+  font-size: 1.22rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--paper-primary);
+  line-height: 1.25;
+}
+
+.poem-caption {
+  font-size: 0.78rem;
+  color: var(--paper-secondary);
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+
+.top-actions {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mode-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  gap: 2px;
+}
+
+button {
+  font-family: var(--font-serif);
+  color: var(--paper-primary);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+.seg-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 13px;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: var(--paper-secondary);
+  border-radius: var(--radius-sm);
+}
+
+.seg-btn:hover {
+  color: var(--paper-primary);
+}
+
+.seg-btn.is-active {
+  background-color: rgba(232, 216, 184, 0.18);
+  color: var(--amber-gold);
+  font-weight: 600;
+}
+
+.ink-action-btn,
+.ink-icon-btn {
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  border-radius: var(--radius-md);
+  color: var(--paper-primary);
+}
+
+.ink-action-btn:hover,
+.ink-icon-btn:hover {
+  background-color: var(--ink-hover);
+  border-color: var(--hairline-strong);
+}
+
+.ink-action-btn[aria-pressed="true"] {
+  color: var(--amber-gold);
+  background-color: hsla(37, 45%, 24%, 0.72);
+}
+
+/* =========================================================================
+   Story / NPC Dialogue Scroll
+   ========================================================================= */
+.story-scroll {
+  position: absolute;
+  right: 18px;
+  top: 82px;
+  width: min(350px, calc(100vw - 36px));
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  z-index: 25;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.story-scroll.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+}
+
+.scroll-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.scroll-tag {
+  display: inline-block;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: var(--amber-gold);
+  margin-bottom: 3px;
+}
+
+.scroll-heading {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--paper-primary);
+}
+
+.scroll-subtitle {
+  font-size: 0.76rem;
+  color: var(--paper-muted);
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+
+.scroll-close-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--paper-secondary);
+}
+
+.scroll-close-btn:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--paper-primary);
+}
+
+.scroll-body {
+  margin-top: 12px;
+  font-size: 0.88rem;
+  line-height: 1.72;
+  letter-spacing: 0.04em;
+  color: var(--paper-primary);
+}
+
+.scroll-footer {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ink-subtle-btn {
+  background-color: rgba(235, 224, 200, 0.09);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: var(--paper-secondary);
+}
+
+.ink-subtle-btn:hover {
+  background-color: rgba(235, 224, 200, 0.18);
+  color: var(--paper-primary);
+}
+
+/* =========================================================================
+   Nearby NPC Prompt & Walk Touch D-Pad
+   ========================================================================= */
+.nearby-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 142px;
+  transform: translateX(-50%);
+  z-index: 22;
+  transition: opacity 180ms ease;
+}
+
+.nearby-prompt.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nearby-talk-btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-md);
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  color: var(--paper-primary);
+}
+
+.nearby-talk-btn span {
+  color: var(--amber-gold);
+  font-weight: 600;
+}
+
+.nearby-talk-btn kbd {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.walk-overlay {
+  position: absolute;
+  left: 18px;
+  bottom: 138px;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.walk-overlay.is-hidden {
+  display: none;
+}
+
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  grid-template-rows: repeat(2, 36px);
+  gap: 4px;
+}
+
+.dpad-btn {
+  background-color: var(--ink-surface);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  color: var(--paper-secondary);
+  touch-action: manipulation;
+}
+
+.dpad-btn:hover,
+.dpad-btn.is-pressed {
+  background-color: var(--ink-hover);
+  color: var(--amber-gold);
+}
+
+.dpad-up { grid-column: 2; grid-row: 1; }
+.dpad-left { grid-column: 1; grid-row: 2; }
+.dpad-down { grid-column: 2; grid-row: 2; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+
+.walk-hint {
+  font-size: 0.72rem;
+  color: var(--paper-secondary);
+  background: rgba(14, 22, 26, 0.62);
+  padding: 3px 8px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+}
+
+/* =========================================================================
+   Bottom Scroll Dock
+   ========================================================================= */
+.hud-dock {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 14px;
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: transform 240ms ease, opacity 220ms ease;
+}
+
+.hud-dock.is-collapsed {
+  transform: translateY(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+
+.dock-row-secondary {
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+.dock-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dock-label {
+  font-size: 0.75rem;
+  color: var(--paper-muted);
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.chip-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 1px;
+}
+
+.chip-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.ink-chip {
+  background-color: rgba(240, 232, 214, 0.06);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 4px 11px;
+  font-size: 0.78rem;
+  letter-spacing: 0.07em;
+  color: var(--paper-secondary);
+  white-space: nowrap;
+}
+
+.ink-chip:hover {
+  background-color: rgba(240, 232, 214, 0.14);
+  color: var(--paper-primary);
+}
+
+.ink-chip.is-active {
+  background-color: var(--cinnabar-soft);
+  border-color: hsla(5, 65%, 56%, 0.52);
+  color: #f6e7cf;
+  font-weight: 600;
+}
+
+.ink-chip-npc.is-active {
+  background-color: hsla(37, 48%, 34%, 0.36);
+  border-color: hsla(37, 58%, 64%, 0.5);
+  color: var(--amber-gold);
+}
+
+.dock-sliders {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.slider-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.76rem;
+  color: var(--paper-secondary);
+  letter-spacing: 0.08em;
+}
+
+.slider-control input[type="range"] {
+  width: 84px;
+  accent-color: var(--amber-gold);
+  cursor: pointer;
+}
+
+/* =========================================================================
+   Responsive Layout (< 768px)
+   ========================================================================= */
+@media (max-width: 768px) {
+  .hud-bar-top {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .title-plaque {
+    padding: 8px 12px;
+  }
+
+  .title-texts h1 {
+    font-size: 1.05rem;
+  }
+
+  .top-actions {
+    justify-content: flex-start;
+  }
+
+  .seg-btn,
+  .ink-action-btn,
+  .ink-icon-btn {
+    padding: 6px 10px;
+    font-size: 0.76rem;
+  }
+
+  .story-scroll {
+    top: auto;
+    bottom: 154px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+  }
+
+  .hud-dock {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    padding: 9px 12px;
+  }
+
+  .walk-overlay {
+    left: 10px;
+    bottom: 152px;
+  }
+}
