@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>烟雨古镇 · 沉浸式江南水乡生活模拟与市井民俗探秘</title>
+  <meta name="description" content="沉浸式 3D 江南烟雨古镇：体验动态潮湿青石板、屋檐瓦当水线、油纸伞物理微交互、乌篷船摇橹穿桥、临水茶肆蟹眼烹茶与雨夜民俗探秘。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23a62c22'/%3E%3Crect x='5' y='5' width='54' height='54' rx='5' fill='none' stroke='%23f5ead6' stroke-width='2'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f5ead6' font-family='serif'%3E烟%3C/text%3E%3C/svg%3E" />
+  <script type="module" crossorigin src="./assets/index-eGVRUUSd.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three-_EZONITZ.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-L7tLdW6O.css">
+</head>
+<body>
+  <main id="viewport-container" aria-label="烟雨古镇三维实机画卷">
+    <canvas id="jianghu-canvas"></canvas>
+
+    <!-- Subtle Oil-Paper Umbrella Upper Canopy Vignette (撑伞时略微遮挡上方视野，引导视线落向青石水洼倒影) -->
+    <div id="umbrella-eave-vignette" class="umbrella-vignette" aria-hidden="true"></div>
+
+    <!-- Top Bar: Minimalist Ink Plaque & Tactile Controls ("去 UI 化" 水墨克制界面) -->
+    <header id="hud-header" class="hud-bar-top">
+      <div class="title-plaque">
+        <span class="cinnabar-seal" aria-hidden="true">烟雨</span>
+        <div class="title-texts">
+          <div class="title-line">
+            <h1 id="town-title">烟雨古镇</h1>
+            <span id="diegetic-status" class="diegetic-badge">桐油伞下 · 听雨</span>
+          </div>
+          <p id="atmosphere-poem" class="poem-caption">青灰漫阴云，瓦当滴水廊下闲</p>
+        </div>
+      </div>
+
+      <nav class="top-actions" aria-label="漫游与器物交互">
+        <div class="mode-segmented" role="group" aria-label="视角模式">
+          <button id="btn-mode-orbit" type="button" class="seg-btn is-active" title="自由旋转俯瞰古镇水墨全景">
+            凭高揽胜
+          </button>
+          <button id="btn-mode-walk" type="button" class="seg-btn" title="化身听雨茶肆少东家漫步四层水陆街巷 (WASD)">
+            漫步入镇
+          </button>
+        </div>
+
+        <button id="btn-umbrella" type="button" class="ink-action-btn" aria-pressed="true" title="撑开或收拢桐油纸伞，收伞抖落水珠 (Q)">
+          收起油纸伞 <kbd>Q</kbd>
+        </button>
+
+        <button id="btn-journal" type="button" class="ink-action-btn" aria-expanded="false" title="翻阅线装《烟雨风物手札》 (J)">
+          烟雨手札 <span id="journal-unread-dot" class="unread-dot is-hidden"></span>
+        </button>
+
+        <button id="btn-toggle-audio" type="button" class="ink-action-btn" aria-pressed="false" title="开启材质与空间隔音感知的多轨程序化雨声 (M)">
+          烟雨声景 · 关
+        </button>
+
+        <button id="btn-toggle-hud" type="button" class="ink-icon-btn" aria-expanded="true" title="隐去界面留白听雨 (H)">
+          留白
+        </button>
+      </nav>
+    </header>
+
+    <!-- Poetic Environmental Whisper Toast (水沸蟹眼泡、合窗隔音、抖伞落珠、涨水没阶提示) -->
+    <div id="whisper-toast" class="whisper-toast is-hidden" role="status" aria-live="polite"></div>
+
+    <!-- Contemplative Rain-Gazing Minimal Hint (仅在“听雨发呆点”落座隐去全部 UI 时微弱浮现) -->
+    <div id="gazing-exit-hint" class="gazing-exit-hint" aria-live="polite">
+      静坐听雨中 · 按 <kbd>E</kbd> 或任意移动键起身
+    </div>
+
+    <!-- Diegetic Contextual Interaction Pill (无头顶黄色感叹号，仅在靠近泥炉、木窗、乌篷船、石龛或街坊时自然浮现) -->
+    <div id="context-action-bar" class="nearby-prompt is-hidden" role="region" aria-label="情境交互">
+      <button id="btn-context-action" type="button" class="nearby-talk-btn">
+        <span id="context-action-label">添炭泥炉烹茶</span> <kbd id="context-action-key">E</kbd>
+      </button>
+    </div>
+
+    <!-- Classical Rice-Paper Conversation & Landmark Inscription Card -->
+    <aside id="story-scroll" class="story-scroll is-hidden" aria-live="polite">
+      <div class="scroll-header">
+        <div>
+          <span id="scroll-tag" class="scroll-tag">檐下夜话</span>
+          <h2 id="scroll-heading" class="scroll-heading">周伯</h2>
+          <p id="scroll-subtitle" class="scroll-subtitle">烟波老船工</p>
+        </div>
+        <button id="btn-close-scroll" type="button" class="scroll-close-btn" aria-label="合上卷轴">
+          ×
+        </button>
+      </div>
+      <p id="scroll-body" class="scroll-body"></p>
+      <div class="scroll-footer">
+        <button id="btn-serve-tea" type="button" class="ink-subtle-btn ink-cinnabar-btn is-hidden">
+          奉上一盏热茶
+        </button>
+        <button id="btn-next-dialogue" type="button" class="ink-subtle-btn">
+          继续闲谈
+        </button>
+        <button id="btn-focus-subject" type="button" class="ink-subtle-btn">
+          凝视此处
+        </button>
+      </div>
+    </aside>
+
+    <!-- Thread-Bound Folklore & Tea-House Journal Drawer (线装《烟雨风物手札》) -->
+    <aside id="journal-drawer" class="journal-drawer is-hidden" aria-label="烟雨风物手札">
+      <div class="scroll-header">
+        <div>
+          <span class="scroll-tag">线装手记 · 去繁就简</span>
+          <h2 class="scroll-heading">烟雨风物手札</h2>
+          <p class="scroll-subtitle">一间临水茶肆 · 一把油纸伞 · 一曲琵琶旧事</p>
+        </div>
+        <button id="btn-close-journal" type="button" class="scroll-close-btn" aria-label="合上手札">
+          ×
+        </button>
+      </div>
+
+      <div id="journal-tea-box" class="journal-status-box"></div>
+
+      <div class="journal-clues-grid" id="journal-clues-grid" aria-label="四层水陆寻踪印记"></div>
+
+      <div id="journal-entries-list" class="journal-entries-list"></div>
+    </aside>
+
+    <!-- Touch / Pointer D-Pad for Walk & Boat Sculling Mode -->
+    <div id="walk-controls-overlay" class="walk-overlay is-hidden" aria-label="漫步与摇橹移动控制">
+      <div class="dpad-grid">
+        <button id="dpad-up" type="button" class="dpad-btn dpad-up" aria-label="向前行走或摇橹">▲</button>
+        <button id="dpad-left" type="button" class="dpad-btn dpad-left" aria-label="向左转向">◀</button>
+        <button id="dpad-down" type="button" class="dpad-btn dpad-down" aria-label="向后退步或缓橹">▼</button>
+        <button id="dpad-right" type="button" class="dpad-btn dpad-right" aria-label="向右转向">▶</button>
+      </div>
+      <p id="walk-hint-text" class="walk-hint">WASD 行走 · Q 撑收伞 · E 交互 · F 开关茶肆木窗</p>
+    </div>
+
+    <!-- Bottom Collapsible Scroll: 4D Weather Matrix & 4-Layer Spatial Landmarks -->
+    <section id="hud-dock" class="hud-dock" aria-label="四维天时与立体街巷导览">
+      <div class="dock-row">
+        <div class="dock-group">
+          <span class="dock-label">四时天象</span>
+          <div class="chip-strip" role="group" aria-label="天时与雨势状态">
+            <button id="preset-morning_mist" type="button" class="ink-chip" data-preset="morning_mist">晨雾微雨</button>
+            <button id="preset-afternoon_plum" type="button" class="ink-chip is-active" data-preset="afternoon_plum">午后梅雨</button>
+            <button id="preset-dusk_downpour" type="button" class="ink-chip" data-preset="dusk_downpour">黄昏骤雨</button>
+            <button id="preset-night_clearing" type="button" class="ink-chip" data-preset="night_clearing">夜雨初霁</button>
+          </div>
+          <span id="ecology-hint" class="ecology-caption">露天行走需撑油纸伞或走廊棚 · 廊下竹编弈棋正酣</span>
+        </div>
+
+        <div class="dock-sliders">
+          <label class="slider-control" for="slider-rain">
+            <span>雨势</span>
+            <input id="slider-rain" type="range" min="0" max="100" value="56" />
+          </label>
+          <label class="slider-control" for="slider-fog">
+            <span>烟岚</span>
+            <input id="slider-fog" type="range" min="40" max="175" value="100" />
+          </label>
+        </div>
+      </div>
+
+      <div class="dock-row dock-row-secondary">
+        <div class="dock-group">
+          <span class="dock-label">立体水陆</span>
+          <div class="chip-strip" role="group" aria-label="四层立体空间导览">
+            <button id="view-panorama" type="button" class="ink-chip is-active" data-view="panorama">古镇全览</button>
+            <button id="view-tavern" type="button" class="ink-chip" data-view="tavern">听雨茶肆 · 泥炉</button>
+            <button id="view-skybridge" type="button" class="ink-chip" data-view="skybridge">二楼连廊 · 披檐瓦面</button>
+            <button id="view-bridge" type="button" class="ink-chip" data-view="bridge">烟波石桥 · 桥腹龛</button>
+            <button id="view-corridor" type="button" class="ink-chip" data-view="corridor">沿河烟雨长廊</button>
+            <button id="view-teahouse" type="button" class="ink-chip" data-view="teahouse">烟波水榭</button>
+            <button id="view-opera_stage" type="button" class="ink-chip" data-view="opera_stage">斑驳旧戏台</button>
+            <button id="view-dock" type="button" class="ink-chip" data-view="dock">芦苇古渡</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+</body>
+</html>
