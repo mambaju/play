@@ -35,6 +35,61 @@ function fbm(x, y) {
 }
 
 /**
+ * 将高度灰度画布转换为高精细度切线空间法线贴图（Tangent-Space Normal Map）
+ */
+export function heightCanvasToNormalTexture(heightCanvas, strength = 2.4) {
+  const w = heightCanvas.width;
+  const h = heightCanvas.height;
+  const hctx = heightCanvas.getContext('2d');
+  const src = hctx.getImageData(0, 0, w, h).data;
+
+  const outCanvas = makeCanvas(w, h);
+  const octx = outCanvas.getContext('2d');
+  const outImg = octx.createImageData(w, h);
+  const dst = outImg.data;
+
+  const sampleH = (x, y) => {
+    const wx = ((x % w) + w) % w;
+    const wy = ((y % h) + h) % h;
+    return src[(wy * w + wx) * 4] / 255;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      // 3x3 Sobel gradient for smooth, crisp 3D relief
+      const tl = sampleH(x - 1, y - 1);
+      const t = sampleH(x, y - 1);
+      const tr = sampleH(x + 1, y - 1);
+      const l = sampleH(x - 1, y);
+      const r = sampleH(x + 1, y);
+      const bl = sampleH(x - 1, y + 1);
+      const b = sampleH(x, y + 1);
+      const br = sampleH(x + 1, y + 1);
+
+      const dX = (tr + 2 * r + br) - (tl + 2 * l + bl);
+      const dY = (bl + 2 * b + br) - (tl + 2 * t + tr);
+
+      const nx = -dX * strength;
+      const ny = dY * strength;
+      const nz = 1.0;
+      const invLen = 1.0 / Math.hypot(nx, ny, nz);
+
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.floor(((nx * invLen) * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.floor(((ny * invLen) * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.floor(((nz * invLen) * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+
+  octx.putImageData(outImg, 0, 0);
+  const normalTex = new THREE.CanvasTexture(outCanvas);
+  normalTex.wrapS = THREE.RepeatWrapping;
+  normalTex.wrapT = THREE.RepeatWrapping;
+  return normalTex;
+}
+
+/**
  * 无缝水面法线贴图（供 Three.js Water 实时倒影水面采样微风涟漪）
  */
 export function createWaterNormalTexture() {
@@ -266,43 +321,101 @@ export function createBambooFoliageTexture() {
 }
 
 /**
- * 手绘江南油纸伞伞面纹理（宣纸伞面 + 竹骨放射线 + 水墨桃花折枝）
+ * 手绘江南油纸伞伞面纹理（512px 宣纸纤维伞面 + 28 根细竹骨 + 青丝绕线 + 水墨折枝寒梅桃花）
  */
 export function createUmbrellaTexture(baseColor = '#efe6d5', accentColor = '#c95b72') {
-  const size = 256;
+  const size = 512;
   const canvas = makeCanvas(size, size);
   const ctx = canvas.getContext('2d');
+  const c = size * 0.5;
 
-  const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
-  grad.addColorStop(0, '#3a2418');
-  grad.addColorStop(0.09, baseColor);
-  grad.addColorStop(0.85, baseColor);
-  grad.addColorStop(1, '#cbbba0');
+  const grad = ctx.createRadialGradient(c, c, 12, c, c, c);
+  grad.addColorStop(0, '#301d12');
+  grad.addColorStop(0.06, '#6e4c30');
+  grad.addColorStop(0.08, baseColor);
+  grad.addColorStop(0.86, baseColor);
+  grad.addColorStop(0.96, '#cbb89b');
+  grad.addColorStop(1, '#8c7252');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // 24 radial bamboo umbrella ribs
-  ctx.strokeStyle = 'rgba(62, 40, 24, 0.32)';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
+  // Subtle translucent tung-oil xuan-paper fiber mottling
+  for (let i = 0; i < 240; i++) {
+    const rx = hash2(i, 1.7) * size;
+    const ry = hash2(i, 4.9) * size;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,240,0.08)' : 'rgba(130,100,65,0.04)';
     ctx.beginPath();
-    ctx.moveTo(128, 128);
-    ctx.lineTo(128 + Math.cos(a) * 128, 128 + Math.sin(a) * 128);
+    ctx.arc(rx, ry, 6 + hash2(i, 8.3) * 18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Concentric decorative silk rib-binding threads near hub & rim
+  for (const [rad, col, lw] of [
+    [54, 'rgba(158, 52, 42, 0.48)', 2.0],
+    [62, 'rgba(54, 96, 84, 0.42)', 1.5],
+    [232, 'rgba(72, 52, 34, 0.35)', 2.0]
+  ]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.arc(c, c, rad, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Painted floral motifs on umbrella skirt
-  for (let i = 0; i < 14; i++) {
-    const a = i * 0.45;
-    const r = 62 + (i % 3) * 18;
-    const px = 128 + Math.cos(a) * r;
-    const py = 128 + Math.sin(a) * r;
-    ctx.fillStyle = accentColor;
+  // 28 radial bamboo umbrella ribs
+  ctx.strokeStyle = 'rgba(68, 44, 24, 0.34)';
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
     ctx.beginPath();
-    ctx.arc(px, py, 5 + (i % 2) * 3, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(c, c);
+    ctx.lineTo(c + Math.cos(a) * c, c + Math.sin(a) * c);
+    ctx.stroke();
   }
+
+  // Ink-wash sweeping plum/peach boughs painted across two quadrants of the umbrella
+  function paintBranch(startAng, sweepSign) {
+    ctx.strokeStyle = 'rgba(38, 30, 28, 0.72)';
+    ctx.lineCap = 'round';
+    let px = c + Math.cos(startAng) * 212;
+    let py = c + Math.sin(startAng) * 212;
+    for (let seg = 0; seg < 6; seg++) {
+      const t = (seg + 1) / 6;
+      const ang = startAng + sweepSign * t * 0.85;
+      const rad = 212 - t * 118;
+      const nx = c + Math.cos(ang) * rad;
+      const ny = c + Math.sin(ang) * rad;
+      ctx.lineWidth = 4.6 * (1 - t * 0.65);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.quadraticCurveTo((px + nx) * 0.5 + sweepSign * 8, (py + ny) * 0.5 - 6, nx, ny);
+      ctx.stroke();
+
+      // Five-petal blossoms & buds along the ink branch
+      for (let b = 0; b < 3; b++) {
+        const bx = nx + (hash2(seg * 7 + b, startAng) - 0.5) * 32;
+        const by = ny + (hash2(b * 11, seg + 2) - 0.5) * 32;
+        const br = 5.5 + hash2(bx, by) * 5.5;
+        ctx.fillStyle = accentColor;
+        ctx.globalAlpha = 0.78;
+        for (let p = 0; p < 5; p++) {
+          const pa = (p / 5) * Math.PI * 2 + seg;
+          ctx.beginPath();
+          ctx.arc(bx + Math.cos(pa) * br * 0.55, by + Math.sin(pa) * br * 0.55, br * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#f5dc98';
+        ctx.beginPath();
+        ctx.arc(bx, by, br * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+      }
+      px = nx;
+      py = ny;
+    }
+  }
+  paintBranch(0.4, 1);
+  paintBranch(Math.PI + 0.35, -1);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -310,22 +423,26 @@ export function createUmbrellaTexture(baseColor = '#efe6d5', accentColor = '#c95
 }
 
 /**
- * 江南青黛筒瓦与凹凸贴图
+ * 江南青黛筒瓦与切线空间法线/粗糙度贴图（立体弧形板瓦与筒瓦沟槽）
  */
 export function createRoofTileTextures() {
   const w = 512;
   const h = 512;
   const colorCanvas = makeCanvas(w, h);
   const bumpCanvas = makeCanvas(w, h);
+  const roughCanvas = makeCanvas(w, h);
   const ctx = colorCanvas.getContext('2d');
   const bctx = bumpCanvas.getContext('2d');
+  const rctx = roughCanvas.getContext('2d');
 
-  ctx.fillStyle = '#1e252b';
+  ctx.fillStyle = '#1b2228';
   ctx.fillRect(0, 0, w, h);
   bctx.fillStyle = '#404040';
   bctx.fillRect(0, 0, w, h);
+  rctx.fillStyle = '#787878';
+  rctx.fillRect(0, 0, w, h);
 
-  const cols = 18;
+  const cols = 16;
   const rows = 16;
   const colW = w / cols;
   const rowH = h / rows;
@@ -334,53 +451,77 @@ export function createRoofTileTextures() {
     for (let c = 0; c < cols; c++) {
       const x = c * colW;
       const y = r * rowH;
-      const jitter = (hash2(c, r) - 0.5) * 8;
+      const jitter = (hash2(c, r) - 0.5) * 9;
 
+      // Concave pan tile (板瓦水沟)
       const grad = ctx.createLinearGradient(x, y, x + colW, y);
-      const baseL = 22 + jitter * 0.4;
-      grad.addColorStop(0, `hsl(208, 15%, ${baseL - 4}%)`);
-      grad.addColorStop(0.5, `hsl(206, 13%, ${baseL + 5}%)`);
-      grad.addColorStop(1, `hsl(208, 15%, ${baseL - 5}%)`);
+      const baseL = 21 + jitter * 0.45;
+      grad.addColorStop(0, `hsl(208, 16%, ${baseL - 5}%)`);
+      grad.addColorStop(0.5, `hsl(205, 14%, ${baseL + 6}%)`);
+      grad.addColorStop(1, `hsl(208, 16%, ${baseL - 5}%)`);
       ctx.fillStyle = grad;
       ctx.fillRect(x, y, colW, rowH);
 
-      // Cylindrical ridge tile (筒瓦)
-      const ridgeW = colW * 0.36;
+      // Raised cylindrical cover tile ridge (凸起筒瓦)
+      const ridgeW = colW * 0.38;
       const rGrad = ctx.createLinearGradient(x - ridgeW * 0.5, y, x + ridgeW * 0.5, y);
-      rGrad.addColorStop(0, '#12171c');
-      rGrad.addColorStop(0.45, '#3b4752');
-      rGrad.addColorStop(1, '#141a20');
+      rGrad.addColorStop(0, '#10151a');
+      rGrad.addColorStop(0.46, '#465460');
+      rGrad.addColorStop(1, '#12181e');
       ctx.fillStyle = rGrad;
       ctx.fillRect(x - ridgeW * 0.5, y, ridgeW, rowH);
 
-      ctx.fillStyle = 'rgba(8, 11, 14, 0.72)';
-      ctx.fillRect(x, y + rowH - 3, colW, 3);
+      // Overlapping tile lip shadow
+      ctx.fillStyle = 'rgba(6, 9, 12, 0.82)';
+      ctx.fillRect(x, y + rowH - 3.5, colW, 3.5);
 
-      if (hash2(c * 3.1, r * 7.3) > 0.80) {
-        ctx.fillStyle = 'rgba(66, 96, 70, 0.24)';
+      // Damp moss tint in older tile joints
+      if (hash2(c * 3.1, r * 7.3) > 0.78) {
+        ctx.fillStyle = 'rgba(64, 98, 68, 0.28)';
         ctx.fillRect(x + 2, y + 3, colW - 4, rowH - 6);
       }
 
+      // Height profile for normal map: deep valley in pan tile, high rounded crown on cover ridge, sharp step at tile lip
       const bGrad = bctx.createLinearGradient(x, y, x + colW, y);
-      bGrad.addColorStop(0, '#d8d8d8');
-      bGrad.addColorStop(0.5, '#505050');
-      bGrad.addColorStop(1, '#d8d8d8');
+      bGrad.addColorStop(0, '#dcdcdc');
+      bGrad.addColorStop(0.22, '#7c7c7c');
+      bGrad.addColorStop(0.5, '#424242');
+      bGrad.addColorStop(0.78, '#7c7c7c');
+      bGrad.addColorStop(1, '#dcdcdc');
       bctx.fillStyle = bGrad;
       bctx.fillRect(x, y, colW, rowH - 3);
-      bctx.fillStyle = '#181818';
+
+      const crownGrad = bctx.createLinearGradient(x - ridgeW * 0.5, y, x + ridgeW * 0.5, y);
+      crownGrad.addColorStop(0, '#a8a8a8');
+      crownGrad.addColorStop(0.5, '#ffffff');
+      crownGrad.addColorStop(1, '#a8a8a8');
+      bctx.fillStyle = crownGrad;
+      bctx.fillRect(x - ridgeW * 0.5, y, ridgeW, rowH - 2);
+
+      bctx.fillStyle = '#121212';
       bctx.fillRect(x, y + rowH - 3, colW, 3);
+
+      // Water drains along the concave valley -> lower roughness (wetter sheen) in tile channels!
+      const rg = rctx.createLinearGradient(x, y, x + colW, y);
+      rg.addColorStop(0, '#969696');
+      rg.addColorStop(0.5, '#444444');
+      rg.addColorStop(1, '#969696');
+      rctx.fillStyle = rg;
+      rctx.fillRect(x, y, colW, rowH);
     }
   }
 
   const map = new THREE.CanvasTexture(colorCanvas);
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  for (const t of [map, bumpMap]) {
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  const normalMap = heightCanvasToNormalTexture(bumpCanvas, 2.8);
+  for (const t of [map, bumpMap, roughnessMap, normalMap]) {
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(3, 2);
   }
   map.colorSpace = THREE.SRGBColorSpace;
-  return { map, bumpMap };
+  return { map, bumpMap, normalMap, roughnessMap };
 }
 
 /**
@@ -552,8 +693,17 @@ export function createBluestoneTextures() {
       rctx.fillStyle = `rgb(${roughVal}, ${roughVal}, ${roughVal})`;
       rctx.fillRect(x, y, sw, sh);
 
-      bctx.fillStyle = '#c8c8c8';
+      bctx.fillStyle = '#d4d4d4';
       bctx.fillRect(x + 1, y + 1, sw - 2, sh - 2);
+      // Chisel striations & surface grain for crisp normal map relief
+      bctx.strokeStyle = 'rgba(130, 130, 130, 0.55)';
+      bctx.lineWidth = 1;
+      for (let k = 3; k < sh - 2; k += 4) {
+        bctx.beginPath();
+        bctx.moveTo(x + 2, y + k);
+        bctx.lineTo(x + sw - 2, y + k + (hash2(c, k) - 0.5) * 1.5);
+        bctx.stroke();
+      }
 
       // Slab elevation (165..235 = raised stone grain)
       const elev = Math.floor(168 + hash2(c * 9.3, r * 5.7) * 65);
@@ -594,13 +744,14 @@ export function createBluestoneTextures() {
   const map = new THREE.CanvasTexture(colorCanvas);
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  const normalMap = heightCanvasToNormalTexture(bumpCanvas, 2.3);
   const heightMap = new THREE.CanvasTexture(heightCanvas);
-  for (const t of [map, roughnessMap, bumpMap, heightMap]) {
+  for (const t of [map, roughnessMap, bumpMap, normalMap, heightMap]) {
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
   }
   map.colorSpace = THREE.SRGBColorSpace;
-  return { map, roughnessMap, bumpMap, heightMap };
+  return { map, roughnessMap, bumpMap, normalMap, heightMap };
 }
 
 /**
@@ -1018,27 +1169,49 @@ export function createReedFoliageTexture() {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
 
-  for (let i = 0; i < 16; i++) {
-    const x0 = 24 + (i / 15) * (w - 48) + (hash2(i, 1.3) - 0.5) * 12;
-    const lean = (hash2(i, 4.7) - 0.35) * 42;
-    const topY = 38 + hash2(i, 8.1) * 95;
+  for (let i = 0; i < 18; i++) {
+    const x0 = 20 + (i / 17) * (w - 40) + (hash2(i, 1.3) - 0.5) * 14;
+    const lean = (hash2(i, 4.7) - 0.38) * 48;
+    const topY = 44 + hash2(i, 8.1) * 115;
 
-    ctx.strokeStyle = i % 2 === 0 ? '#5c6b4d' : '#4a593e';
-    ctx.lineWidth = 2.6;
+    // Slender olive-sage reed stalk
+    ctx.strokeStyle = i % 2 === 0 ? '#556646' : '#435337';
+    ctx.lineWidth = 2.3;
     ctx.beginPath();
     ctx.moveTo(x0, h);
-    ctx.quadraticCurveTo(x0 + lean * 0.4, (h + topY) * 0.5, x0 + lean, topY);
+    ctx.quadraticCurveTo(x0 + lean * 0.42, (h + topY) * 0.52, x0 + lean, topY);
     ctx.stroke();
 
-    // Silvery-buff feathery reed plume (芦花穗)
-    ctx.strokeStyle = 'rgba(214, 206, 186, 0.88)';
-    ctx.lineWidth = 2.2;
-    for (let f = 0; f < 7; f++) {
-      const fy = topY + f * 7;
-      const fx = x0 + lean * (1 - f * 0.03);
+    // Long arching reed leaf blades branching off mid-stalk (修长芦叶)
+    for (const leafFrac of [0.38, 0.62]) {
+      const ly = THREE.MathUtils.lerp(h, topY, leafFrac);
+      const lx = x0 + lean * leafFrac * 0.7;
+      const dir = hash2(i, leafFrac * 19) > 0.5 ? 1 : -1;
+      ctx.strokeStyle = 'rgba(78, 102, 62, 0.86)';
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(fx + (f % 2 === 0 ? 12 : -10) + lean * 0.15, fy - 18);
+      ctx.moveTo(lx, ly);
+      ctx.quadraticCurveTo(lx + dir * 24, ly - 32, lx + dir * 44, ly - 10);
+      ctx.stroke();
+    }
+
+    // Soft, feathery, misty-buff reed flower panicle (蓬松柔顺芦花穗)
+    const px = x0 + lean;
+    const py = topY;
+    for (let f = 0; f < 16; f++) {
+      const u = f / 15;
+      const sy = py + u * 44;
+      const sx = px - lean * u * 0.14;
+      const side = (f % 2 === 0 ? 1 : -1) * (0.45 + Math.sin(u * Math.PI) * 0.75);
+      const spread = side * (11 + hash2(i, f * 3.1) * 9) + lean * 0.16;
+      const alpha = 0.42 + (1 - Math.abs(u - 0.4)) * 0.38;
+      ctx.strokeStyle = f % 3 === 0
+        ? `rgba(226, 214, 190, ${alpha.toFixed(2)})`
+        : `rgba(198, 184, 156, ${(alpha * 0.9).toFixed(2)})`;
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + spread * 0.55, sy - 11, sx + spread, sy - 19 - hash2(f, i) * 7);
       ctx.stroke();
     }
   }
@@ -1111,5 +1284,383 @@ export function createMuddyFootprintTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/**
+ * 徽派灰泥粉墙与勒脚青砖法线贴图（抹灰刀痕 + 剥落露砖凹陷 + 青砖砖缝立体起伏）
+ */
+export function createPlasterWallNormalTexture() {
+  const w = 256;
+  const h = 256;
+  const hc = makeCanvas(w, h);
+  const ctx = hc.getContext('2d');
+
+  ctx.fillStyle = '#c6c6c6';
+  ctx.fillRect(0, 0, w, h);
+
+  const dadoTop = Math.floor(h * 0.85);
+  // Subtle hand-troweled lime plaster undulations
+  for (let y = 0; y < dadoTop; y += 4) {
+    for (let x = 0; x < w; x += 4) {
+      const n = Math.floor(175 + (fbm(x * 0.035, y * 0.035) - 0.5) * 60);
+      ctx.fillStyle = `rgb(${n},${n},${n})`;
+      ctx.fillRect(x, y, 4, 4);
+    }
+  }
+
+  // Recessed exposed brick patches matching plaster patina
+  for (let i = 0; i < 18; i += 2) {
+    const px = hash2(i * 3.7, 9.1) * (w - 20);
+    const py = dadoTop - 5 - hash2(i, 4.4) * 30;
+    const pw = 10 + hash2(i, 2.3) * 20;
+    const ph = 7 + hash2(i, 7.8) * 14;
+    ctx.fillStyle = '#686868';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = '#242424';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px, py, pw, ph);
+  }
+
+  // Bottom brick dado mortar grooves
+  ctx.fillStyle = '#9e9e9e';
+  ctx.fillRect(0, dadoTop, w, h - dadoTop);
+  ctx.strokeStyle = '#202020';
+  ctx.lineWidth = 2;
+  for (let y = dadoTop; y < h; y += 10) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+    const off = (((y - dadoTop) / 10) % 2) * 16;
+    for (let x = off; x < w; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + 10);
+      ctx.stroke();
+    }
+  }
+
+  return heightCanvasToNormalTexture(hc, 2.0);
+}
+
+/**
+ * 老杉木深刻年轮与板缝切线法线贴图
+ */
+export function createWoodNormalTexture() {
+  const w = 256;
+  const h = 256;
+  const hc = makeCanvas(w, h);
+  const ctx = hc.getContext('2d');
+
+  ctx.fillStyle = '#9a9a9a';
+  ctx.fillRect(0, 0, w, h);
+
+  for (let i = 0; i < 190; i++) {
+    const y = (i / 190) * h;
+    const v = Math.floor(120 + (hash2(i, 3.3) - 0.5) * 90);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, w, 1.5);
+  }
+  ctx.fillStyle = '#181818';
+  for (let y = 64; y < h; y += 64) {
+    ctx.fillRect(0, y, w, 2.5);
+  }
+
+  return heightCanvasToNormalTexture(hc, 2.1);
+}
+
+/**
+ * 江南传统棉麻/绸缎衣料纹理与法线贴图（自然垂坠衣褶 + 经纬织纹 + 织锦云纹滚边）
+ */
+export function createFabricNormalTexture() {
+  const size = 128;
+  const hc = makeCanvas(size, size);
+  const ctx = hc.getContext('2d');
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // Soft vertical cloth drapery folds + fine linen weave crosshatch
+      const fold = Math.sin((x / size) * Math.PI * 10) * 28 + Math.cos((x / size) * Math.PI * 22) * 12;
+      const weave = ((x + y) % 2 === 0 ? 9 : -9);
+      const val = Math.max(0, Math.min(255, Math.floor(140 + fold + weave)));
+      ctx.fillStyle = `rgb(${val},${val},${val})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = heightCanvasToNormalTexture(hc, 1.45);
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+export function createHanfuFabricTexture(baseHex, trimHex = 0xc9b998) {
+  const w = 128;
+  const h = 256;
+  const canvas = makeCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+
+  const baseCol = new THREE.Color(baseHex);
+  const trimCol = new THREE.Color(trimHex);
+  const r = Math.floor(baseCol.r * 255);
+  const g = Math.floor(baseCol.g * 255);
+  const b = Math.floor(baseCol.b * 255);
+
+  ctx.fillStyle = `rgb(${r},${g},${b})`;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft vertical drapery pleat shading
+  for (let x = 0; x < w; x += 2) {
+    const pleat = Math.sin((x / w) * Math.PI * 8) * 0.10 + Math.sin((x / w) * Math.PI * 18) * 0.04;
+    ctx.fillStyle = pleat > 0 ? `rgba(255,250,240,${pleat})` : `rgba(8,12,16,${-pleat * 1.25})`;
+    ctx.fillRect(x, 0, 2, h);
+  }
+
+  // Subtle Jiangnan woven cloud/fret brocade border near hem (bottom 14%)
+  const hemY = Math.floor(h * 0.87);
+  ctx.fillStyle = `rgba(${Math.floor(trimCol.r * 255)}, ${Math.floor(trimCol.g * 255)}, ${Math.floor(trimCol.b * 255)}, 0.42)`;
+  ctx.fillRect(0, hemY, w, h - hemY);
+  ctx.strokeStyle = `rgba(${Math.floor(trimCol.r * 255)}, ${Math.floor(trimCol.g * 255)}, ${Math.floor(trimCol.b * 255)}, 0.75)`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, hemY);
+  ctx.lineTo(w, hemY);
+  ctx.stroke();
+
+  for (let x = 8; x < w; x += 16) {
+    ctx.beginPath();
+    ctx.arc(x, hemY + 14, 5, 0, Math.PI * 1.5);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * 江南手编竹篾斗笠细纹与凹凸法线
+ */
+export function createBambooHatTextures() {
+  const size = 256;
+  const cc = makeCanvas(size, size);
+  const hc = makeCanvas(size, size);
+  const ctx = cc.getContext('2d');
+  const hctx = hc.getContext('2d');
+  const c = size * 0.5;
+
+  const g = ctx.createRadialGradient(c, c, 6, c, c, c);
+  g.addColorStop(0, '#5a4328');
+  g.addColorStop(0.55, '#8c6f48');
+  g.addColorStop(0.92, '#725938');
+  g.addColorStop(1, '#3e2d1b');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  hctx.fillStyle = '#808080';
+  hctx.fillRect(0, 0, size, size);
+
+  // Concentric woven bamboo coils
+  for (let rad = 10; rad < c; rad += 6) {
+    ctx.strokeStyle = rad % 12 === 0 ? 'rgba(46, 32, 16, 0.52)' : 'rgba(214, 184, 132, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(c, c, rad, 0, Math.PI * 2);
+    ctx.stroke();
+
+    hctx.strokeStyle = rad % 12 === 0 ? '#dcdcdc' : '#464646';
+    hctx.lineWidth = 2.5;
+    hctx.beginPath();
+    hctx.arc(c, c, rad, 0, Math.PI * 2);
+    hctx.stroke();
+  }
+
+  // Radial bamboo ribs
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    ctx.strokeStyle = 'rgba(52, 36, 18, 0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(c, c);
+    ctx.lineTo(c + Math.cos(a) * c, c + Math.sin(a) * c);
+    ctx.stroke();
+
+    hctx.strokeStyle = '#efefef';
+    hctx.lineWidth = 2;
+    hctx.beginPath();
+    hctx.moveTo(c, c);
+    hctx.lineTo(c + Math.cos(a) * c, c + Math.sin(a) * c);
+    hctx.stroke();
+  }
+
+  const map = new THREE.CanvasTexture(cc);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = heightCanvasToNormalTexture(hc, 2.2);
+  return { map, normalMap };
+}
+
+/**
+ * 江南青花瓷器釉面纹理（用于茶肆青花茶叶罐、街角花缸与案头瓷瓶）
+ */
+export function createPorcelainTexture() {
+  const w = 128;
+  const h = 128;
+  const canvas = makeCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#e7ecee';
+  ctx.fillRect(0, 0, w, h);
+
+  // Cobalt-blue scrolling lotus bands (青花缠枝纹)
+  ctx.strokeStyle = '#2d4f7c';
+  ctx.lineWidth = 3;
+  for (const by of [18, h - 18]) {
+    ctx.beginPath();
+    ctx.moveTo(0, by);
+    ctx.lineTo(w, by);
+    ctx.stroke();
+  }
+
+  ctx.lineWidth = 2.2;
+  for (let x = 16; x < w; x += 32) {
+    ctx.beginPath();
+    ctx.arc(x, h * 0.5, 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(45, 79, 124, 0.35)';
+    ctx.beginPath();
+    ctx.arc(x, h * 0.5, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * 碧绿荷叶脉络与滚珠水滴贴图
+ */
+export function createLotusPadTexture() {
+  const size = 256;
+  const canvas = makeCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  const c = size * 0.5;
+
+  const g = ctx.createRadialGradient(c, c, 4, c, c, c);
+  g.addColorStop(0, '#4f8252');
+  g.addColorStop(0.55, '#2d5c38');
+  g.addColorStop(0.92, '#22472b');
+  g.addColorStop(1, '#193620');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  // Radial pale-jade lotus leaf veins
+  ctx.strokeStyle = 'rgba(154, 198, 138, 0.45)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(c, c);
+    ctx.quadraticCurveTo(
+      c + Math.cos(a + 0.08) * c * 0.55,
+      c + Math.sin(a + 0.08) * c * 0.55,
+      c + Math.cos(a) * c * 0.96,
+      c + Math.sin(a) * c * 0.96
+    );
+    ctx.stroke();
+  }
+
+  // Rolling silvery rainwater pearl drop on lotus leaf ("珠落玉盘")
+  ctx.fillStyle = 'rgba(225, 248, 252, 0.78)';
+  ctx.beginPath();
+  ctx.arc(c + 18, c - 12, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * 听雨茶肆室内绫裱水墨烟雨山水立轴堂画贴图
+ */
+export function createInkScrollTexture() {
+  const w = 256;
+  const h = 512;
+  const canvas = makeCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+
+  // Pale celadon-beige silk brocade mounting border (绫绢装裱边框)
+  ctx.fillStyle = '#c8c3b2';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#8b836f';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(10, 14, w - 20, h - 28);
+
+  // Inner warm xuan-paper painting core
+  const px = 24;
+  const py = 58;
+  const pw = w - 48;
+  const ph = h - 124;
+  const paperG = ctx.createLinearGradient(0, py, 0, py + ph);
+  paperG.addColorStop(0, '#ebe3d0');
+  paperG.addColorStop(0.6, '#e2d7c0');
+  paperG.addColorStop(1, '#d7cbb2');
+  ctx.fillStyle = paperG;
+  ctx.fillRect(px, py, pw, ph);
+  ctx.strokeStyle = '#5c5243';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(px, py, pw, ph);
+
+  // Layered misty Jiangnan ink mountains ("远山如黛")
+  const layers = [
+    { base: py + 150, amp: 38, col: 'rgba(72, 86, 90, 0.32)', freq: 0.025, off: 0.4 },
+    { base: py + 205, amp: 46, col: 'rgba(46, 58, 62, 0.52)', freq: 0.032, off: 1.9 },
+    { base: py + 268, amp: 34, col: 'rgba(28, 36, 38, 0.76)', freq: 0.038, off: 3.5 }
+  ];
+  for (const l of layers) {
+    ctx.fillStyle = l.col;
+    ctx.beginPath();
+    ctx.moveTo(px, py + ph);
+    for (let x = px; x <= px + pw; x += 6) {
+      const y = l.base - Math.abs(Math.sin(x * l.freq + l.off)) * l.amp - Math.sin(x * 0.06) * 10;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(px + pw, py + ph);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Soft white river mist band & solitary ink skiff
+  const mistG = ctx.createLinearGradient(0, py + 235, 0, py + 315);
+  mistG.addColorStop(0, 'rgba(232, 223, 204, 0)');
+  mistG.addColorStop(0.5, 'rgba(232, 223, 204, 0.78)');
+  mistG.addColorStop(1, 'rgba(232, 223, 204, 0)');
+  ctx.fillStyle = mistG;
+  ctx.fillRect(px + 2, py + 235, pw - 4, 80);
+
+  // Tiny ink skiff on the misty river
+  ctx.strokeStyle = '#1e2224';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(px + 72, py + 325);
+  ctx.quadraticCurveTo(px + 96, py + 333, px + 122, py + 323);
+  ctx.stroke();
+
+  // Vertical calligraphy inscription & cinnabar artist seal
+  ctx.fillStyle = '#26221e';
+  ctx.font = 'bold 20px "Songti SC", "Noto Serif CJK SC", serif';
+  const poem = ['烟', '雨', '听', '茶'];
+  poem.forEach((ch, idx) => {
+    ctx.fillText(ch, px + pw - 34, py + 42 + idx * 25);
+  });
+  ctx.fillStyle = '#a82c22';
+  ctx.fillRect(px + pw - 34, py + 148, 16, 16);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 
 

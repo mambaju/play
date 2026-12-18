@@ -242,12 +242,79 @@ function createAtmosphericSkyDome() {
 /**
  * 构建屋檐瓦当水线与水帘、细雨粒子、水面升腾薄雾、泥炉白汽、收伞甩水珠与祈福河灯系统
  */
-export function createWeatherSystem(scene, town) {
+export function createWeatherSystem(scene, town, renderer = null) {
   const group = new THREE.Group();
   scene.add(group);
 
   const skyDome = createAtmosphericSkyDome();
   scene.add(skyDome);
+
+  // =========================================================================
+  // 0. 动态物理环境反射贴图烘焙器 (IBL Cubemap for Lifelike Wet PBR Sheen & Wrap!)
+  // =========================================================================
+  const cachedEnvMaps = {};
+  const envScene = new THREE.Scene();
+  const envSky = createAtmosphericSkyDome();
+  envSky.scale.setScalar(0.18);
+  envScene.add(envSky);
+
+  // Dark wet Jiangnan canal/bluestone ground bounce hemisphere
+  const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x1a2628, side: THREE.DoubleSide });
+  const envGround = new THREE.Mesh(new THREE.CircleGeometry(26, 24), envGroundMat);
+  envGround.rotation.x = -Math.PI * 0.5;
+  envGround.position.y = -2.2;
+  envScene.add(envGround);
+
+  // Warm riverside lantern glow bounce cards around the lower horizon for wet-stone/tile glints
+  const envLanternMat = new THREE.MeshBasicMaterial({
+    color: 0xff8c38,
+    transparent: true,
+    opacity: 0.35,
+    side: THREE.DoubleSide
+  });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.8), envLanternMat);
+    card.position.set(Math.cos(a) * 12, 0.8, Math.sin(a) * 12);
+    card.lookAt(0, 0.8, 0);
+    envScene.add(card);
+  }
+
+  function getOrBakeEnvironmentMap(p) {
+    if (!renderer) return null;
+    if (cachedEnvMaps[p.id]) return cachedEnvMaps[p.id];
+
+    const eu = envSky.material.uniforms;
+    eu.uTopColor.value.setHex(p.skyTop);
+    eu.uMidColor.value.setHex(p.skyMid);
+    eu.uHorizonColor.value.setHex(p.fogColor);
+    eu.uGlowDir.value.set(...p.glowDir).normalize();
+    eu.uGlowColor.value.setHex(p.glowColor);
+    eu.uGlowStrength.value = p.glowStrength;
+    eu.uMoonBreak.value = p.moonBreak;
+
+    envGroundMat.color.setHex(p.waterColor);
+    envLanternMat.opacity = THREE.MathUtils.clamp(p.lanternGlow * 0.24, 0.05, 0.72);
+
+    const cubeSize = 64;
+    const cubeRT = new THREE.WebGLCubeRenderTarget(cubeSize, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter
+    });
+    const cubeCam = new THREE.CubeCamera(0.5, 45, cubeRT);
+    cubeCam.update(renderer, envScene);
+
+    // Enable Three.js physical roughness-to-mip IBL lookup across all 7 mip levels (64 -> 1)
+    cubeRT.texture.isPMREMTexture = true;
+    cubeRT.texture.mipmaps = [];
+    for (let s = cubeSize; s >= 1; s >>= 1) {
+      cubeRT.texture.mipmaps.push({ width: s, height: s });
+    }
+
+    cachedEnvMaps[p.id] = cubeRT.texture;
+    return cubeRT.texture;
+  }
 
   // =========================================================================
   // 1. 天空雨丝 (1,600 Fine Rain Streaks)
@@ -609,10 +676,16 @@ export function createWeatherSystem(scene, town) {
     scene.fog.density = p.fogDensity * state.fogScale;
 
     ambientLight.color.setHex(p.ambientColor);
-    ambientLight.intensity = p.ambientIntensity;
+    ambientLight.intensity = p.ambientIntensity * 0.86;
     sunLight.color.setHex(p.sunColor);
     sunLight.intensity = p.sunIntensity;
     sunLight.position.set(...p.sunPos);
+
+    const envTex = getOrBakeEnvironmentMap(p);
+    if (envTex) {
+      scene.environment = envTex;
+      scene.environmentIntensity = p.id === 'night_clearing' ? 0.62 : p.id === 'dusk_downpour' ? 0.72 : 0.68;
+    }
 
     curtainMat.uniforms.uOpacity.value = p.curtainOpacity;
     mistMat.opacity = p.risingMistOpacity * state.fogScale;

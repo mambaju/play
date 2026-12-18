@@ -8,17 +8,21 @@
 
 ## 一、 视觉与动态潮湿美术管线
 
-1. **动态吸水率着色器（[`shaders.js`](src/world/shaders.js) · `enhanceWithPorosityShader`）**
-   - 为青石板、粉墙、黛瓦、老杉木配置差异化吸水变深与粗糙度（Roughness）衰减曲线；
-   - 基于青石板车辙与脚印凹陷高度图（Height Map），雨势渐大时在低洼车辙处自动生成局部积水镜面，凸起石面仍保留颗粒质感。
-2. **岁月包浆程序化贴图（[`textures.js`](src/world/textures.js)）**
-   - 白墙屋檐滴水线正下方的深褐色雨水流痕、墙根潮气返碱与灰泥剥落露出的内层青砖，以及河埠头石阶吃水线附近的墨绿湿滑青苔。
-3. **植物受雨物理微颤（`enhanceWithRainFoliageWPO`）**
-   - 垂柳、天井宽叶芭蕉、翠竹、芦苇与瓦缝杂草接入 GPU 顶点位移（WPO），随风场斜摆的同时在雨滴击打下产生高频微颤。
-4. **分级屋檐瓦当“水线”与河道流体交互（[`weather.js`](src/world/weather.js)、[`architecture.js`](src/world/architecture.js)）**
+1. **动态吸水率着色器与切线空间法线/IBL 管线（[`shaders.js`](src/world/shaders.js) · `enhanceWithPorosityShader`、[`weather.js`](src/world/weather.js)）**
+   - 为青石板、粉墙、黛瓦、老杉木、汉服织锦配置切线空间法线贴图（Sobel Normal Map）与差异化吸水变深、粗糙度（Roughness）衰减曲线；
+   - 基于青石板车辙与脚印凹陷高度图（Height Map），雨势渐大时在低洼车辙处自动平整石纹法线、生成局部积水镜面，并结合按天时实时烘焙的 **PMREM 环境光照反射贴图（IBL）**，赋予湿瓦、水洼、紫砂壶与青瓷茶盏细腻的冷天光与暖灯包裹高光。
+2. **岁月包浆程序化贴图与精雕徽派营造（[`textures.js`](src/world/textures.js)、[`architecture.js`](src/world/architecture.js)）**
+   - 白墙屋檐滴水线正下方的深褐色雨水流痕、墙根潮气返碱剥落灰泥、四角压角青石、门头披檐与抱鼓石、镂空瓦脊与鳌鱼鸱吻、六角宫灯、紫砂提梁壶及青花缠枝莲茶罐；
+   - 乌篷船采用龙骨弯板掏空船舱、船头系缆桩与双层推拉竹编席篷精模。
+3. **栩栩如生的人物形体、衣冠道具与水乡生灵（[`characters.js`](src/world/characters.js)、[`wildlife.js`](src/world/wildlife.js)）**
+   - 18 位常驻镇民均具备立体头面部五官、分龄发髻与竹编斗笠、交领右衽织纹汉服、包肩蓑衣披风、膝踝分段步态与手指袖口、内撑 12 根竹骨的 28 骨桐油纸伞、近身转头注视（Head-Look）及专属劳作动态（货郎扁担晃篮、茶客执子对弈、浣衣娘子捣衣、歌女怀抱四轸琵琶、铁匠挥锤打铁等）；
+   - 河道与街巷栖息着摆尾游弋遇船惊散的 **18 尾碧波锦鲤**、浅滩涉水啄鱼与贴水滑翔的 **太湖白鹭**、穿桥掠檐的 **剪尾雨燕**、茶肆泥炉旁蜷睡呼吸的 **橘白狸猫**，以及夜雨初霁芦苇丛中的 **点点流萤**。
+4. **植物受雨物理微颤与立体水生荷丛（`enhanceWithRainFoliageWPO`）**
+   - 盘根垂柳、立体弧面叶脉宽叶芭蕉、错落芦苇丛与双层花瓣盛放粉荷接入 GPU 顶点位移（WPO），随风场斜摆的同时在雨滴击打下产生高频微颤。
+5. **分级屋檐瓦当“水线”与河道流体交互（[`weather.js`](src/world/weather.js)、[`architecture.js`](src/world/architecture.js)）**
    - 小雨与梅雨时屋檐瓦当断续滴水，砸落青石板与接水石缸溅起水花涟漪；黄昏骤雨时连成晶莹屋檐水帘；
    - 河道具备实时平面镜像倒影（被水波揉碎的暖红灯影与冷月天光），乌篷船划过时实时物理推开水面浮萍与落花，并在船尾拖出 V 字水波（Kelvin Wake）。
-5. **水墨远景降级（`createInkWashHLODMaterial`）**
+6. **水墨远景降级（`createInkWashHLODMaterial`）**
    - 远景古镇连绵屋脊与层峦直接通过深度雾与水墨边缘宣染融入朦胧水汽，兼顾中国山水画“远山无皴、隐入烟云”的意境与流畅帧率。
 
 ---

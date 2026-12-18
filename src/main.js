@@ -6,6 +6,7 @@ import { createCharacters } from './world/characters.js';
 import { createWeatherSystem } from './world/weather.js';
 import { createJianghuAudio } from './world/audio.js';
 import { createGameplayDirector } from './world/gameplay.js';
+import { createWildlifeEcology } from './world/wildlife.js';
 
 const viewportEl = document.getElementById('viewport-container');
 const canvas = document.getElementById('jianghu-canvas');
@@ -63,8 +64,9 @@ controls.target.copy(PANORAMA_VIEW.target);
 // 2. Construct Town, Characters, 4D Weather, Spatial Audio & Gameplay Director
 // ============================================================================
 const town = buildJianghuTown(scene);
+const wildlife = createWildlifeEcology(scene, town);
 const chars = createCharacters(scene, town);
-const weather = createWeatherSystem(scene, town);
+const weather = createWeatherSystem(scene, town, renderer);
 const audio = createJianghuAudio();
 const gameplay = createGameplayDirector(town, chars, weather, audio);
 
@@ -90,7 +92,7 @@ const EXTRA_SCENIC_VIEWS = {
 
 // Safe walkable arrival coordinates for "漫步至此" from each landmark preview
 const LANDMARK_WALK_SPAWNS = {
-  tavern: { x: -9.8, y: 0.28, z: -10.4, rotY: -2.1 },
+  tavern: { x: -9.82, y: 0.28, z: -9.85, rotY: -2.42 },
   skybridge: { x: -12.5, y: 3.69, z: -2.0, rotY: 0.0 },
   bridge: { x: -5.2, y: 0.0, z: 5.6, rotY: 1.55 },
   corridor: { x: -5.95, y: 0.06, z: 9.8, rotY: 1.2 },
@@ -817,9 +819,10 @@ function animate() {
 
   controls.update();
 
-  // Advance town water, boat wakes, duckweed parting, window hinges & foliage WPO
+  // Advance town water, boat wakes, duckweed parting, window hinges, wildlife & foliage WPO
   const activeBoat = b.active ? b : null;
   town.update(elapsed, dt, weather.state.windStrength, weather.state.rainIntensity, activeBoat);
+  wildlife.update(elapsed, dt, weather.state, activeBoat);
   weather.update(elapsed, dt, controls.target, camera);
 
   // Sync Spatial & Occluded Procedural Audio Mixer
